@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1920">
+<title>Cruce de los Andes — 1817</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --gold:#d4a030;--gold-l:#f0c060;--sand:#e8c880;
+  --dark:#1a1208;--brown:#2a1a0e;
+  --parch:#f0e4c0;--parch2:#c8b870;
+  --pat:#1a4a8e;--pat-l:#3a6abe;--pat-t:#aad4ff;
+  --roy:#8a1a1a;--roy-l:#c03030;--roy-t:#ffaaaa;
+  --glass:rgba(14,8,2,0.86);
+  --border-gold:1px solid rgba(212,160,48,.55);
+}
+html,body{width:100%;height:100%;overflow:hidden;background:#0d0802;font-family:'Crimson Text',serif;color:var(--parch);}
+#wrap{position:fixed;inset:0;}
+#map-wrap{position:absolute;inset:0;cursor:grab;overflow:hidden;}
+#map-wrap.panning{cursor:grabbing;}
+#game-map{display:block;width:100%;height:100%;}
+
+/* ── TOP BAR ── */
+#top-bar{
+  position:absolute;top:0;left:0;right:0;z-index:60;
+  display:grid;grid-template-columns:1fr auto 1fr;
+  background:var(--glass);
+  border-bottom:2px solid var(--gold);
+  padding:5px 18px;
+  pointer-events:all;
+  transition:transform .32s cubic-bezier(.4,0,.2,1), opacity .32s ease;
+}
+/* top-bar is always visible, no dodge */
+.hud-side{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+.hud-side.right{justify-content:flex-end;}
+.faction-tag{font-family:'Cinzel',serif;font-size:13px;font-weight:700;padding:3px 10px;border-radius:3px;white-space:nowrap;letter-spacing:.5px;}
+.faction-tag.p{background:rgba(26,74,142,.6);color:var(--pat-t);border:1px solid var(--pat-l);}
+.faction-tag.r{background:rgba(138,26,26,.6);color:var(--roy-t);border:1px solid var(--roy-l);}
+.res-row{display:flex;gap:5px;}
+.res{display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.07);border:var(--border-gold);border-radius:3px;padding:3px 8px;}
+.res-lbl{font-size:9px;color:var(--sand);text-transform:uppercase;letter-spacing:.5px;}
+.res-val{font-family:'Cinzel',serif;font-size:14px;font-weight:700;color:var(--gold-l);}
+#hud-center{display:flex;flex-direction:column;align-items:center;gap:2px;}
+#turn-num{font-family:'Cinzel',serif;font-size:22px;font-weight:700;color:var(--gold-l);line-height:1;}
+#turn-lbl{font-size:9px;color:var(--sand);text-transform:uppercase;letter-spacing:1.5px;}
+#active-tag{font-size:10px;font-family:'Cinzel',serif;padding:2px 12px;border-radius:20px;margin-top:1px;}
+#active-tag.patriot{background:rgba(26,74,142,.6);color:var(--pat-t);border:1px solid var(--pat-l);}
+#active-tag.royalist{background:rgba(138,26,26,.6);color:var(--roy-t);border:1px solid var(--roy-l);}
+
+/* ── UNIT STRIP (bottom, permanent) ── */
+#unit-strip{
+  position:absolute;bottom:0;left:0;right:0;z-index:60;
+  background:var(--glass);
+  border-top:2px solid var(--gold);
+  padding:6px 14px 6px 18px;
+  display:flex;align-items:center;gap:10px;
+  pointer-events:all;
+}
+/* Unit strip is always visible */
+#ul-label{font-family:'Cinzel',serif;font-size:9px;color:var(--gold);text-transform:uppercase;letter-spacing:1px;white-space:nowrap;flex-shrink:0;}
+#unit-list-inner{display:flex;gap:6px;overflow-x:auto;flex:1;padding-bottom:2px;scrollbar-width:thin;scrollbar-color:rgba(212,160,48,.3) transparent;}
+.uc{display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(255,255,255,.05);border:1px solid rgba(212,160,48,.2);border-radius:4px;padding:4px 8px;cursor:pointer;transition:all .13s;min-width:72px;max-width:90px;flex-shrink:0;}
+.uc:hover{background:rgba(212,160,48,.14);border-color:var(--gold);}
+.uc.sel{background:rgba(212,160,48,.24);border-color:var(--gold-l);box-shadow:0 0 8px rgba(212,160,48,.45);}
+.uc.done{opacity:.38;}
+.uc.multi-sel{background:rgba(180,80,20,.24);border-color:#e08030;}
+.uc-top{display:flex;align-items:center;gap:3px;}
+.uc-icon{font-size:15px;}
+.uc-name{font-size:9px;color:var(--parch);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:74px;}
+.uc-div{font-size:7.5px;color:var(--gold);font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:82px;}
+.uc-stat{font-size:8px;color:var(--sand);white-space:nowrap;}
+.hpbar{width:58px;height:3px;background:rgba(0,0,0,.4);border-radius:2px;overflow:hidden;}
+.hpfill{height:100%;border-radius:2px;}
+.hpfill.hi{background:#4caf50;}.hpfill.md{background:#ff9800;}.hpfill.lo{background:#f44336;}
+#strip-btns{display:flex;flex-direction:column;gap:4px;flex-shrink:0;}
+.ab{font-family:'Cinzel',serif;font-size:11px;letter-spacing:.3px;padding:5px 12px;border-radius:3px;cursor:pointer;border:1px solid;transition:.13s;text-align:center;white-space:nowrap;}
+.ab-pass{background:rgba(212,160,48,.12);border-color:var(--gold);color:var(--gold-l);}
+.ab-pass:hover{background:rgba(212,160,48,.28);}
+.ab-end{background:rgba(26,74,142,.26);border-color:var(--pat-l);color:var(--pat-t);}
+.ab-end:hover{background:rgba(26,74,142,.48);}
+
+/* ── CONTEXT PANEL (floating, smart position) ── */
+#ctx-panel{
+  position:absolute;z-index:70;
+  background:var(--glass);
+  border:1px solid var(--gold);
+  border-radius:6px;
+  width:260px;
+  max-height:420px;
+  overflow-y:auto;
+  scrollbar-width:thin;scrollbar-color:rgba(212,160,48,.3) transparent;
+  pointer-events:all;
+  opacity:0;transform:scale(0.93) translateY(4px);
+  transition:opacity .2s ease, transform .2s ease;
+  box-shadow:0 4px 24px rgba(0,0,0,.5);
+}
+#ctx-panel.visible{opacity:1;transform:scale(1) translateY(0);}
+#ctx-panel-inner{padding:10px 12px;display:flex;flex-direction:column;gap:8px;}
+.ctx-section{display:flex;flex-direction:column;gap:5px;}
+.ctx-title{font-family:'Cinzel',serif;font-size:9px;color:var(--gold);text-transform:uppercase;letter-spacing:1.5px;border-bottom:1px solid rgba(212,160,48,.25);padding-bottom:3px;}
+
+/* Action buttons */
+.ab-move{background:rgba(40,120,200,.24);border-color:#5090d0;color:#aad4ff;font-weight:700;}
+.ab-move:hover:not([disabled]){background:rgba(40,120,200,.46);}
+.ab-move[disabled]{opacity:.3;cursor:not-allowed;}
+.ab-move.selecting{background:rgba(40,120,200,.52);border-color:#80c0ff;animation:pb .9s infinite;}
+@keyframes pb{0%,100%{box-shadow:0 0 4px rgba(80,160,255,.4);}50%{box-shadow:0 0 12px rgba(80,160,255,.9);}}
+.ab-atk{background:rgba(192,48,48,.3);border-color:#e05050;color:#ffcccc;font-weight:700;}
+.ab-atk:hover:not([disabled]){background:rgba(192,48,48,.55);}
+.ab-atk[disabled]{opacity:.3;cursor:not-allowed;}
+.ab-atk.selecting{background:rgba(220,80,20,.52);border-color:#ff8040;animation:pr .9s infinite;}
+@keyframes pr{0%,100%{box-shadow:0 0 4px rgba(255,120,40,.4);}50%{box-shadow:0 0 12px rgba(255,120,40,.9);}}
+.ab-multi{background:rgba(180,80,20,.2);border-color:#e08030;color:#ffc090;}
+.ab-multi:hover{background:rgba(180,80,20,.42);}
+.ab-multi.on{background:rgba(180,80,20,.52);border-color:#ff9040;}
+
+/* Tile info */
+.ti-name{font-family:'Cinzel',serif;font-size:13px;color:var(--gold-l);margin-bottom:3px;}
+.ti-body{font-size:10px;color:var(--sand);line-height:1.55;}
+
+/* Build/recruit/fortify */
+#build-grid{display:flex;flex-direction:column;gap:3px;}
+.build-btn{background:rgba(255,255,255,.05);border:1px solid rgba(212,160,48,.2);border-radius:3px;padding:4px 6px;cursor:pointer;display:flex;align-items:center;gap:5px;color:var(--parch);transition:.13s;}
+.build-btn:hover:not([disabled]){background:rgba(212,160,48,.15);border-color:var(--gold);}
+.build-btn[disabled]{opacity:.3;cursor:not-allowed;pointer-events:none;}
+.build-icon{font-size:12px;}.build-info{flex:1;}
+.build-name{font-size:10px;font-weight:600;color:var(--sand);}
+.build-desc{font-size:9px;color:rgba(232,200,128,.65);}
+.build-cost{font-size:9px;color:var(--gold-l);white-space:nowrap;}
+#recruit-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px;}
+.rb{background:rgba(255,255,255,.05);border:1px solid rgba(212,160,48,.2);border-radius:3px;padding:4px;cursor:pointer;text-align:center;transition:.13s;}
+.rb:hover:not([disabled]){background:rgba(212,160,48,.15);border-color:var(--gold);}
+.rb[disabled]{opacity:.3;cursor:not-allowed;}
+.rb-icon{font-size:14px;display:block;}.rb-name{font-size:9px;color:var(--sand);font-weight:600;display:block;}.rb-cost{font-size:8px;color:var(--gold-l);display:block;}
+#fortify-grid{display:flex;flex-direction:column;gap:3px;}
+.fortify-btn{background:rgba(60,100,40,.24);border:1px solid #6a9a50;border-radius:3px;padding:4px 6px;cursor:pointer;display:flex;align-items:center;gap:5px;color:var(--parch);transition:.13s;}
+.fortify-btn:hover:not([disabled]){background:rgba(60,100,40,.44);}
+.fortify-btn[disabled]{opacity:.3;cursor:not-allowed;}
+
+/* Map tooltip */
+#map-info{position:fixed;pointer-events:none;z-index:55;background:rgba(14,8,2,.93);border:1px solid var(--gold);border-radius:4px;padding:6px 10px;font-size:11px;max-width:220px;display:none;}
+#map-info.show{display:block;}
+#map-info .mi-title{font-family:'Cinzel',serif;font-size:12px;color:var(--gold-l);margin-bottom:3px;}
+#map-info p{color:var(--parch);line-height:1.5;}
+
+/* Combat flash */
+#combat-flash{position:absolute;inset:0;pointer-events:none;z-index:65;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .3s;}
+#combat-flash .cf-inner{background:rgba(14,4,4,.93);border:2px solid #e05050;border-radius:8px;padding:14px 22px;text-align:center;max-width:340px;box-shadow:0 0 30px rgba(220,50,50,.3);}
+#combat-flash .cf-title{font-family:'Cinzel',serif;font-size:17px;color:#ff6060;margin-bottom:4px;}
+#combat-flash .cf-body{font-size:12px;color:var(--parch);line-height:1.6;}
+
+/* Log bar */
+#log-bar{position:absolute;bottom:0;left:50%;transform:translateX(-50%);z-index:58;background:rgba(14,8,2,.82);border:1px solid rgba(212,160,48,.3);border-bottom:none;border-radius:4px 4px 0 0;padding:4px 16px;font-size:10px;color:var(--sand);font-style:italic;white-space:nowrap;max-width:55%;overflow:hidden;text-overflow:ellipsis;pointer-events:none;}
+
+/* Modal */
+#modal-ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:100;align-items:center;justify-content:center;}
+#modal-ov.show{display:flex;}
+#modal-box{background:var(--brown);border:2px solid var(--gold);border-radius:8px;padding:32px 38px;max-width:460px;width:92%;text-align:center;box-shadow:0 0 40px rgba(212,160,48,.2);}
+#modal-box h2{font-family:'Cinzel',serif;font-size:26px;color:var(--gold-l);margin-bottom:10px;}
+#modal-box p{color:var(--parch);font-size:15px;line-height:1.7;margin-bottom:20px;}
+#modal-box button{font-family:'Cinzel',serif;padding:10px 32px;background:rgba(212,160,48,.18);border:1px solid var(--gold);color:var(--gold-l);font-size:14px;cursor:pointer;border-radius:4px;letter-spacing:.5px;}
+#modal-box button:hover{background:rgba(212,160,48,.38);}
+.hex-g{cursor:pointer;}
+/* ── ZOOM CONTROLS ── */
+#zoom-ctrl{
+  position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:58;
+  display:flex;flex-direction:column;gap:4px;pointer-events:all;
+}
+.zoom-btn{
+  width:34px;height:34px;background:var(--glass);border:1px solid rgba(212,160,48,.5);
+  color:var(--gold-l);font-size:18px;font-weight:700;border-radius:4px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:background .13s;user-select:none;line-height:1;
+}
+/* ── START MENU ── */
+#start-menu{
+  position:fixed;inset:0;z-index:200;
+  background:linear-gradient(180deg,#1a1208 0%,#0d0802 100%);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Crimson Text',serif;
+}
+#start-box{max-width:680px;width:92%;text-align:center;padding:20px;}
+#start-title{font-family:'Cinzel',serif;font-size:38px;font-weight:700;color:var(--gold-l);letter-spacing:1px;margin-bottom:4px;text-shadow:0 2px 12px rgba(212,160,48,.4);}
+#start-sub{font-size:15px;color:var(--sand);font-style:italic;margin-bottom:26px;}
+#start-factions{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:26px;}
+.sf-card{background:rgba(255,255,255,.04);border:1px solid rgba(212,160,48,.3);border-radius:8px;padding:16px;text-align:left;}
+.sf-card.pat{border-color:var(--pat-l);}
+.sf-card.roy{border-color:var(--roy-l);}
+.sf-name{font-family:'Cinzel',serif;font-size:15px;font-weight:700;margin-bottom:8px;}
+.sf-card.pat .sf-name{color:var(--pat-t);}
+.sf-card.roy .sf-name{color:var(--roy-t);}
+.sf-ability{font-size:12px;color:var(--sand);line-height:1.6;}
+.sf-ability b{color:var(--gold-l);}
+#start-btn{
+  font-family:'Cinzel',serif;font-size:16px;letter-spacing:.5px;padding:12px 38px;
+  background:rgba(212,160,48,.2);border:2px solid var(--gold);color:var(--gold-l);
+  border-radius:5px;cursor:pointer;transition:.15s;
+}
+#start-btn:hover{background:rgba(212,160,48,.4);box-shadow:0 0 18px rgba(212,160,48,.3);}
+#start-tutorial-toggle{margin-top:14px;font-size:11px;color:var(--sand);display:flex;align-items:center;justify-content:center;gap:6px;}
+#start-tutorial-toggle input{cursor:pointer;}
+#start-tutorial-toggle label{cursor:pointer;}
+
+/* ── TUTORIAL OVERLAY ── */
+#tut-overlay{
+  position:fixed;inset:0;z-index:190;display:none;
+  pointer-events:none;
+}
+#tut-overlay.show{display:block;}
+#tut-dim{position:absolute;inset:0;background:rgba(0,0,0,.5);pointer-events:all;}
+#tut-card{
+  position:absolute;max-width:340px;background:var(--glass);border:1px solid var(--gold);
+  border-radius:8px;padding:16px 18px;pointer-events:all;
+  box-shadow:0 6px 28px rgba(0,0,0,.6);
+}
+#tut-step-lbl{font-family:'Cinzel',serif;font-size:9px;color:var(--gold);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:6px;}
+#tut-card h3{font-family:'Cinzel',serif;font-size:15px;color:var(--gold-l);margin-bottom:8px;}
+#tut-card p{font-size:12px;color:var(--parch);line-height:1.6;margin-bottom:14px;}
+#tut-nav{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.tut-btn{font-family:'Cinzel',serif;font-size:11px;padding:6px 16px;border-radius:4px;cursor:pointer;border:1px solid var(--gold);background:rgba(212,160,48,.15);color:var(--gold-l);transition:.13s;}
+.tut-btn:hover{background:rgba(212,160,48,.32);}
+.tut-btn.skip{border-color:rgba(212,160,48,.35);background:transparent;color:var(--sand);font-size:10px;}
+#tut-dots{display:flex;gap:5px;}
+.tut-dot{width:6px;height:6px;border-radius:50%;background:rgba(212,160,48,.3);}
+.tut-dot.active{background:var(--gold-l);}
+#tut-highlight{
+  position:absolute;border:2px solid var(--gold-l);border-radius:6px;
+  box-shadow:0 0 0 4000px rgba(0,0,0,.45);pointer-events:none;
+  transition:all .3s ease;
+}
+</style>
+</head>
+<body>
+
+<!-- START MENU -->
+<div id="start-menu">
+  <div id="start-box">
+    <div id="start-title">Cruce de los Andes — 1817</div>
+    <div id="start-sub">Una estrategia por turnos de la Guerra de Independencia</div>
+    <div id="start-factions">
+      <div class="sf-card pat">
+        <div class="sf-name">🇦🇷 Patriotas</div>
+        <div class="sf-ability">Economía ajustada (80 oro inicial), pero <b>milicianos gratuitos</b> llegan cada turno por los Pasos Andinos controlados. Objetivo: liberar las 8 ciudades.</div>
+      </div>
+      <div class="sf-card roy">
+        <div class="sf-name">Realistas 👑</div>
+        <div class="sf-ability">Tesoro de la Corona (180 oro inicial) y <b>+40% de ingresos</b> sobre ciudades controladas. Objetivo: exterminar a las fuerzas patriotas.</div>
+      </div>
+    </div>
+    <button id="start-btn" onclick="startCampaign()">⚔ Comenzar Campaña</button>
+    <div id="start-tutorial-toggle">
+      <input type="checkbox" id="tut-checkbox" checked>
+      <label for="tut-checkbox">Mostrar tutorial al iniciar</label>
+    </div>
+  </div>
+</div>
+
+<!-- TUTORIAL OVERLAY -->
+<div id="tut-overlay">
+  <div id="tut-dim"></div>
+  <div id="tut-highlight" style="display:none;"></div>
+  <div id="tut-card">
+    <div id="tut-step-lbl">PASO 1 DE 7</div>
+    <h3 id="tut-h"></h3>
+    <p id="tut-p"></p>
+    <div id="tut-nav">
+      <div class="tut-btn skip" onclick="endTutorial()">Saltar tutorial</div>
+      <div id="tut-dots"></div>
+      <div class="tut-btn" id="tut-next" onclick="nextTutStep()">Siguiente</div>
+    </div>
+  </div>
+</div>
+
+<div id="wrap">
+
+  <div id="map-wrap">
+    <svg id="game-map" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="map-info"><div class="mi-title" id="mi-title"></div><p id="mi-body"></p></div>
+    <div id="combat-flash"><div class="cf-inner"><div class="cf-title" id="cf-title"></div><div class="cf-body" id="cf-body"></div></div></div>
+  </div>
+
+  <div id="top-bar">
+    <div class="hud-side left">
+      <span class="faction-tag p" title="Habilidad: Milicianos gratuitos llegan por los Pasos cada turno">🇦🇷 PATRIOTAS ★</span>
+      <div class="res-row">
+        <div class="res"><span class="res-lbl">Oro</span><span class="res-val" id="p-gold">100</span></div>
+        <div class="res"><span class="res-lbl">Tropas</span><span class="res-val" id="p-troops">0</span></div>
+        <div class="res"><span class="res-lbl">Ciudades</span><span class="res-val" id="p-cities">0</span><span style="font-size:9px;color:var(--sand)">/8</span></div>
+      </div>
+    </div>
+    <div id="hud-center">
+      <span id="turn-lbl">TURNO</span><span id="turn-num">1</span>
+      <span id="active-tag" class="patriot">Patriotas</span>
+    </div>
+    <div class="hud-side right">
+      <div class="res-row">
+        <div class="res"><span class="res-lbl">Oro</span><span class="res-val" id="r-gold">100</span></div>
+        <div class="res"><span class="res-lbl">Tropas</span><span class="res-val" id="r-troops">0</span></div>
+        <div class="res"><span class="res-lbl">Ciudades</span><span class="res-val" id="r-cities">0</span></div>
+      </div>
+      <span class="faction-tag r" title="Habilidad: Bono de la Corona — +40% de ingresos sobre ciudades controladas">REALISTAS 👑 ★</span>
+    </div>
+  </div>
+
+  <div id="unit-strip">
+    <span id="ul-label">⚔ Divisiones</span>
+    <div id="unit-list-inner"></div>
+    <div id="strip-btns">
+      <button class="ab ab-pass" onclick="passUnit()">➡ Pasar unidad</button>
+      <button class="ab ab-end" onclick="endTurn()">🔔 Terminar turno</button>
+    </div>
+  </div>
+
+  <div id="ctx-panel">
+    <div id="ctx-panel-inner">
+      <div class="ctx-section" id="ctx-actions" style="display:none;">
+        <div class="ctx-title" id="ctx-action-title">⚔ Acciones</div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <button class="ab ab-move" id="btn-move" onclick="toggleMoveMode()" disabled>▶ Mover</button>
+          <button class="ab ab-atk" id="btn-attack" onclick="toggleAttackMode()" disabled>⚔ Atacar</button>
+          <button class="ab ab-multi" id="btn-multi" onclick="toggleMultiSelect()">Multi-ataque OFF</button>
+        </div>
+      </div>
+      <div class="ctx-section" id="ctx-tile" style="display:none;">
+        <div class="ctx-title">📍 Tile Seleccionada</div>
+        <div class="ti-name" id="ti-name"></div>
+        <div class="ti-body" id="ti-body"></div>
+      </div>
+      <div class="ctx-section" id="ctx-build" style="display:none;">
+        <div class="ctx-title">Construir</div>
+        <div id="build-grid"></div>
+      </div>
+      <div class="ctx-section" id="ctx-recruit" style="display:none;">
+        <div class="ctx-title">Reclutar <span id="recruit-note" style="color:var(--sand);font-size:8px;font-style:italic;"></span></div>
+        <div id="recruit-grid">
+          <div class="rb" id="rb-infanteria" onclick="recruitUnit('infanteria')"><span class="rb-icon" style="font-family:'Cinzel',serif;font-size:11px;font-weight:700;display:block">INF</span><span class="rb-name">Infantería</span><span class="rb-cost">$20</span></div>
+          <div class="rb" id="rb-caballeria" onclick="recruitUnit('caballeria')"><span class="rb-icon" style="font-family:'Cinzel',serif;font-size:11px;font-weight:700;display:block">CAB</span><span class="rb-name">Caballería</span><span class="rb-cost">$35</span></div>
+          <div class="rb" id="rb-artilleria" onclick="recruitUnit('artilleria')"><span class="rb-icon" style="font-family:'Cinzel',serif;font-size:11px;font-weight:700;display:block">ART</span><span class="rb-name">Artillería</span><span class="rb-cost">$50</span></div>
+          <div class="rb" id="rb-granaderos" onclick="recruitUnit('granaderos')"><span class="rb-icon" style="font-family:'Cinzel',serif;font-size:11px;font-weight:700;display:block">GRN</span><span class="rb-name">Granaderos</span><span class="rb-cost">$60</span></div>
+        </div>
+      </div>
+      <div class="ctx-section" id="ctx-fortify" style="display:none;">
+        <div class="ctx-title">Obras de Campo</div>
+        <div id="fortify-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="log-bar">⚔ Campaña iniciada — Seleccioná una unidad para comenzar.</div>
+
+  <div id="zoom-ctrl">
+    <div class="zoom-btn" onclick="zoomBy(0.2)" title="Acercar">+</div>
+    <div class="zoom-btn" id="zoom-reset" onclick="resetCamera()" title="Restablecer">⌂</div>
+    <div class="zoom-btn" onclick="zoomBy(-0.2)" title="Alejar">−</div>
+  </div>
+</div>
+<div id="modal-ov"><div id="modal-box">
+  <h2 id="modal-title"></h2><p id="modal-body"></p>
+  <button onclick="restartGame()">Nueva Campaña</button>
+</div></div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+const UT={
+  infanteria:{name:'Infantería',icon:'🪖',cost:15,hp:40,atk:14,def:7,mov:1,range:1,canFortify:false},
+  caballeria:{name:'Caballería',icon:'🐴',cost:35,hp:25,atk:12,def:4,mov:2,range:1,canFortify:false},
+  artilleria:{name:'Artillería',icon:'💣',cost:50,hp:20,atk:22,def:2,mov:1,range:2,canFortify:false},
+  granaderos:{name:'Granaderos',icon:'🎖',cost:60,hp:40,atk:15,def:8,mov:1,range:1,canFortify:true},
+  milicia:{name:'Milicia',icon:'⚑',cost:0,hp:28,atk:10,def:5,mov:1,range:1,canFortify:false}
+};
+const DIV={
+  patriot:['Div. Granaderos a Caballo','Brigada de los Andes','Cuerpo de Cazadores','Reg. Nº1 Infantería','División Cuyo','Batallón San Martín','Artillería Patriota','Brigada de Línea','División Norte','Escuadrón Libertadores','Batallón Mendoza','Cuerpo de Húsares','Div. Río de la Plata'],
+  royalist:['Tercio Real de Chile','Reg. Talavera','Batallón Chiloé','Dragones Reales','Brigada del Rey','Reg. Abascal','Artillería Real','Tercio de Valparaíso','Div. Concepción','Voluntarios Realistas','Reg. de Burgos','Escuadrón Real','Tercio del Maule']
+};
+const CITY_BLDS={
+  cuartel:{name:'Cuartel',icon:'🏰',cost:60,desc:'+5 oro/t, habilita reclutamiento'},
+  torre:{name:'Torre Vigía',icon:'🗼',cost:40,desc:'+3 DEF'},
+  mercado:{name:'Mercado',icon:'🏪',cost:50,desc:'+10 oro/turno'},
+  hospital:{name:'Hospital',icon:'🏥',cost:45,desc:'Cura +5 HP/t cercanos'},
+};
+const FIELD_BLDS={
+  pampa:{granja:{name:'Granja',icon:'🌾',cost:30,desc:'+8 oro/t'},establo:{name:'Establo',icon:'🐎',cost:40,desc:'+1 MOV caballería'}},
+  colina:{mina:{name:'Mina',icon:'⛏',cost:35,desc:'+12 oro/t'},atalaya:{name:'Atalaya',icon:'🔭',cost:25,desc:'+1 visión'}},
+  bosque:{aserradero:{name:'Aserradero',icon:'🪵',cost:30,desc:'+7 oro/t'},campamento:{name:'Campamento',icon:'⛺',cost:20,desc:'Cura +3 HP/t'}},
+  desierto:{puesto:{name:'Puesto Avanzado',icon:'🏕',cost:25,desc:'+5 oro/t'}},
+  rio:{molino:{name:'Molino',icon:'🏭',cost:35,desc:'+9 oro/t'}},
+  paso:{fortin:{name:'Fortín',icon:'🏯',cost:50,desc:'+4 DEF, +6 oro/t'}},
+  cordillera:{}
+};
+const ALL_FIELD=Object.values(FIELD_BLDS).reduce((a,b)=>({...a,...b}),{});
+const FIELD_GOLD={granja:8,mina:12,aserradero:7,puesto:5,molino:9,fortin:6};
+const FIELD_DEF={fortin:4};
+const FORTIFS={
+  trinchera:{name:'Trinchera',icon:'🟫',cost:0,def:4,desc:'+4 DEF, gratis (usa turno)'},
+  parapeto:{name:'Parapeto',icon:'🪵',cost:30,def:6,desc:'+6 DEF'},
+  reducto:{name:'Reducto',icon:'🏯',cost:60,def:8,desc:'+8 DEF, +2 ATK adyacentes'},
+};
+const HT={
+  cordillera:{name:'Cordillera',fill:'#7a9ab0',stroke:'#4a6a80',def:3,gold:0},
+  pampa:{name:'Pampa',fill:'#7ab04a',stroke:'#4a8020',def:0,gold:0},
+  colina:{name:'Colinas',fill:'#b09440',stroke:'#806a20',def:2,gold:0},
+  ciudad:{name:'Ciudad',fill:'#c8a050',stroke:'#8a6020',def:1,gold:25},
+  paso:{name:'Paso Andino',fill:'#90b8d0',stroke:'#508090',def:1,gold:0},
+  rio:{name:'Río',fill:'#5090b8',stroke:'#307090',def:-1,gold:0},
+  bosque:{name:'Bosque',fill:'#4a8040',stroke:'#2a5520',def:2,gold:0},
+  desierto:{name:'Desierto',fill:'#c8a860',stroke:'#907840',def:0,gold:0},
+};
+const TOTAL_CITIES=8,PROV_R=2;
+const MAP_DATA=[
+  {id:0,col:0,row:0,type:'cordillera',name:'Glaciar Norte',cityOwner:null},
+  {id:1,col:1,row:0,type:'paso',name:'Paso Los Patos',cityOwner:null},
+  {id:2,col:2,row:0,type:'cordillera',name:'Cerro Mercedario',cityOwner:null},
+  {id:3,col:3,row:0,type:'colina',name:'Colinas de Cuyo',cityOwner:null},
+  {id:4,col:4,row:0,type:'ciudad',name:'Santiago',cityOwner:'royalist'},
+  {id:5,col:5,row:0,type:'pampa',name:'Llanura Norte',cityOwner:null},
+  {id:6,col:6,row:0,type:'bosque',name:'Bosque de Quillota',cityOwner:null},
+  {id:7,col:7,row:0,type:'ciudad',name:'La Serena',cityOwner:'royalist'},
+  {id:8,col:0,row:1,type:'cordillera',name:'Glaciar Central',cityOwner:null},
+  {id:9,col:1,row:1,type:'colina',name:'Pedemonte',cityOwner:null},
+  {id:10,col:2,row:1,type:'pampa',name:'Valle Central',cityOwner:null},
+  {id:11,col:3,row:1,type:'rio',name:'Río Maipo',cityOwner:null},
+  {id:12,col:4,row:1,type:'colina',name:'Cerros de Colchagua',cityOwner:null},
+  {id:13,col:5,row:1,type:'ciudad',name:'Valparaíso',cityOwner:'royalist'},
+  {id:14,col:6,row:1,type:'pampa',name:'Valle de Aconcagua',cityOwner:null},
+  {id:15,col:7,row:1,type:'desierto',name:'Desierto Costero',cityOwner:null},
+  {id:16,col:0,row:2,type:'paso',name:'Paso Uspallata',cityOwner:'patriot'},
+  {id:17,col:1,row:2,type:'colina',name:'Faldeos Cord.',cityOwner:null},
+  {id:18,col:2,row:2,type:'ciudad',name:'Chacabuco',cityOwner:null},
+  {id:19,col:3,row:2,type:'pampa',name:'Llanura Chilena',cityOwner:null},
+  {id:20,col:4,row:2,type:'rio',name:'Río Cachapoal',cityOwner:null},
+  {id:21,col:5,row:2,type:'colina',name:'Caupolicán',cityOwner:null},
+  {id:22,col:6,row:2,type:'ciudad',name:'Rancagua',cityOwner:'royalist'},
+  {id:23,col:7,row:2,type:'bosque',name:'Bosque Costero',cityOwner:null},
+  {id:24,col:0,row:3,type:'cordillera',name:'Andes del Sur',cityOwner:null},
+  {id:25,col:1,row:3,type:'paso',name:'Paso Planchón',cityOwner:'patriot'},
+  {id:26,col:2,row:3,type:'bosque',name:'Bosque de Ñuble',cityOwner:null},
+  {id:27,col:3,row:3,type:'rio',name:'Río Itata',cityOwner:null},
+  {id:28,col:4,row:3,type:'colina',name:'Cordón del Maule',cityOwner:null},
+  {id:29,col:5,row:3,type:'ciudad',name:'Talca',cityOwner:'royalist'},
+  {id:30,col:6,row:3,type:'pampa',name:'Valle del Maule',cityOwner:null},
+  {id:31,col:7,row:3,type:'colina',name:'Colinas del Sur',cityOwner:null},
+  {id:32,col:0,row:4,type:'cordillera',name:'Volcán Antuco',cityOwner:null},
+  {id:33,col:1,row:4,type:'desierto',name:'Pampa Mendocina',cityOwner:null},
+  {id:34,col:2,row:4,type:'pampa',name:'Llanura Sur',cityOwner:null},
+  {id:35,col:3,row:4,type:'rio',name:'Río Bío-Bío',cityOwner:null},
+  {id:36,col:4,row:4,type:'bosque',name:'Bosque Araucano',cityOwner:null},
+  {id:37,col:5,row:4,type:'ciudad',name:'Concepción',cityOwner:'royalist'},
+  {id:38,col:6,row:4,type:'pampa',name:'Valle del Bío-Bío',cityOwner:null},
+  {id:39,col:7,row:4,type:'ciudad',name:'Los Ángeles',cityOwner:'royalist'},
+];
+
+function buildNBR(){
+  const n={};MAP_DATA.forEach(h=>{n[h.id]=[];});
+  MAP_DATA.forEach(h=>{MAP_DATA.forEach(o=>{
+    if(o.id===h.id)return;
+    const dr=Math.abs(o.row-h.row),dc=Math.abs(o.col-h.col);
+    if(dr===0&&dc===1){n[h.id].push(o.id);return;}
+    if(dr===1){const hoff=h.row%2===1?1:0;if(dc<=1&&(o.col===h.col||o.col===h.col+hoff-1||o.col===h.col+hoff))n[h.id].push(o.id);}
+  });});
+  return n;
+}
+const NBR=buildNBR();
+function hexDist(a,b){if(a===b)return 0;const q=[{id:a,d:0}];const vis=new Set([a]);while(q.length){const{id,d}=q.shift();for(const nb of(NBR[id]||[])){if(nb===b)return d+1;if(!vis.has(nb)){vis.add(nb);q.push({id:nb,d:d+1});}}}return 999;}
+function hexesInRange(hid,r){const res=new Set();const q=[{id:hid,d:0}];const vis=new Set([hid]);while(q.length){const{id,d}=q.shift();if(d>0)res.add(id);if(d<r)for(const nb of(NBR[id]||[])){if(!vis.has(nb)){vis.add(nb);q.push({id:nb,d:d+1});}}}return res;}
+
+function computeProvinces(mapArr){
+  const prov={};
+  mapArr.filter(h=>h.type==='ciudad'&&h.cityOwner).forEach(city=>{
+    const q=[{id:city.id,d:0}];const vis=new Set([city.id]);
+    while(q.length){
+      const{id,d}=q.shift();if(d>PROV_R)continue;
+      const ex=prov[id];if(!ex||d<ex.dist){prov[id]={owner:city.cityOwner,cityId:city.id,dist:d};}
+      for(const nb of(NBR[id]||[])){if(!vis.has(nb)){vis.add(nb);q.push({id:nb,d:d+1});}}
+    }
+  });
+  return prov;
+}
+function computeBorderEdges(mapArr,prov){
+  // For a flat-top hex the 6 edges go between consecutive vertex pairs.
+  // Edge e connects vertex[e] and vertex[e+1].
+  // We match each edge to its neighboring hex by direction, so we can tell
+  // whether the territory across that edge belongs to a different owner.
+
+  const idH={};mapArr.forEach(h=>{idH[h.id]=h;});
+  function vx(cx,i){return cx+R*Math.cos(Math.PI/180*(60*i-30));}
+  function vy(cy,i){return cy+R*Math.sin(Math.PI/180*(60*i-30));}
+  // Finds the neighbor hex id that lies across a given edge index, by angle match
+  function neighborAcross(hid,x,y,e,nbrs){
+    const mx=(vx(x,e)+vx(x,e+1))/2,my=(vy(y,e)+vy(y,e+1))/2;
+    const edgeAng=Math.atan2(my-y,mx-x);
+    let best=null,bestCos=-2;
+    for(const nid of nbrs){
+      const nh=idH[nid];const{x:nx,y:ny}=hcenter(nh.col,nh.row);
+      const nAng=Math.atan2(ny-y,nx-x);
+      const cosA=Math.cos(nAng-edgeAng);
+      if(cosA>bestCos){bestCos=cosA;best=nid;}
+    }
+    return best;
+  }
+  function pairKey(a,b){return a<b?`${a}-${b}`:`${b}-${a}`;}
+
+  // ── 1. City rings: every edge of every ciudad tile, one ring per city ──────
+  const cityEdges=[];
+  const cityEdgeKeys=new Set(); // physical edges already claimed by a city ring
+  mapArr.filter(h=>h.type==='ciudad').forEach(hex=>{
+    const{x,y}=hcenter(hex.col,hex.row);
+    const owner=hex.cityOwner;
+    const nbrs=NBR[hex.id]||[];
+    for(let e=0;e<6;e++){
+      cityEdges.push({
+        x1:vx(x,e).toFixed(2),y1:vy(y,e).toFixed(2),
+        x2:vx(x,e+1).toFixed(2),y2:vy(y,e+1).toFixed(2),
+        owner
+      });
+      const acrossId=neighborAcross(hex.id,x,y,e,nbrs);
+      cityEdgeKeys.add(acrossId!==null?pairKey(hex.id,acrossId):`solo-${hex.id}-${e}`);
+    }
+  });
+
+  // ── 2. Faction borders: edges between different-owner provinces ────────────
+  // Deduplicated so a border shared by two hexes is emitted only once,
+  // and skipped entirely where a city ring already marks that same edge.
+  const factionEdges=[];
+  const seenPairs=new Set();
+  Object.entries(prov).forEach(([hidStr,pd])=>{
+    const hid=parseInt(hidStr);const hex=idH[hid];
+    const{x,y}=hcenter(hex.col,hex.row);
+    const nbrs=NBR[hid]||[];
+    for(let e=0;e<6;e++){
+      const bestNid=neighborAcross(hid,x,y,e,nbrs);
+      const nOwner=(bestNid!==null&&prov[bestNid])?prov[bestNid].owner:null;
+      if(nOwner===pd.owner)continue;
+
+      const key=bestNid!==null?pairKey(hid,bestNid):`solo-${hid}-${e}`;
+      if(seenPairs.has(key))continue;
+      seenPairs.add(key);
+      if(cityEdgeKeys.has(key))continue; // already drawn as part of a city ring
+
+      factionEdges.push({
+        x1:vx(x,e).toFixed(2),y1:vy(y,e).toFixed(2),
+        x2:vx(x,e+1).toFixed(2),y2:vy(y,e+1).toFixed(2),
+        owner:pd.owner
+      });
+    }
+  });
+
+  return{factionEdges,cityEdges};
+}
+
+// ─── GEOMETRY + CAMERA ───────────────────────────────────────────────────────
+let HW,HH,OX,OY,R;
+const COLS=8,ROWS=5;
+// Camera state: pan offset and zoom
+let cam={x:0,y:0,z:1}; // z = zoom multiplier
+const CAM_Z_MIN=0.35,CAM_Z_MAX=3.0;
+
+function recomputeGeom(){
+  const svg=document.getElementById('game-map');
+  const W=svg.clientWidth||1920,H=svg.clientHeight||1080;
+  // Base geometry at zoom=1, centered
+  R=Math.min(Math.floor(W/(COLS*1.78+0.5)*0.97),Math.floor(H/(ROWS*1.52+0.4)*0.97));
+  HW=Math.round(R*1.732);HH=R*2;
+  OX=Math.round((W-HW*(COLS-0.5))/2);OY=Math.round((H-HH*0.75*(ROWS-1)-HH)/2);
+  if(OX<6)OX=6;if(OY<6)OY=6;
+}
+function hpts(cx,cy,r){let p=[];for(let i=0;i<6;i++){let a=Math.PI/180*(60*i-30);p.push((cx+r*Math.cos(a)).toFixed(1)+','+(cy+r*Math.sin(a)).toFixed(1));}return p.join(' ');}
+// Returns logical hex center (pre-camera)
+function hcenter(col,row){return{x:OX+col*HW+(row%2===1?HW/2:0)+HW/2,y:OY+row*HH*0.75+HH/2};}
+
+// Apply camera transform: logical→screen coordinates
+function applyCamera(x,y){return{x:x*cam.z+cam.x,y:y*cam.z+cam.y};}
+// Effective radius after zoom
+function effR(){return R*cam.z;}
+
+function zoomBy(delta){
+  const newZ=Math.max(CAM_Z_MIN,Math.min(CAM_Z_MAX,cam.z+delta));
+  // Zoom toward screen center
+  const svg=document.getElementById('game-map');
+  const W=svg.clientWidth||1920,H=svg.clientHeight||1080;
+  const cx=W/2,cy=H/2;
+  // Adjust pan to keep center point fixed
+  cam.x=cx-(cx-cam.x)*(newZ/cam.z);
+  cam.y=cy-(cy-cam.y)*(newZ/cam.z);
+  cam.z=newZ;
+  renderAll();
+}
+function resetCamera(){cam={x:0,y:0,z:1};renderAll();}
+
+// ─── PAN/ZOOM EVENTS ─────────────────────────────────────────────────────────
+(function(){
+  const mw=document.getElementById('map-wrap');
+  let dragging=false,startX=0,startY=0,camStart={x:0,y:0};
+  let lastClickWasShort=false;
+
+  mw.addEventListener('mousedown',e=>{
+    if(e.button!==0)return;
+    dragging=true;startX=e.clientX;startY=e.clientY;camStart={x:cam.x,y:cam.y};
+    mw.classList.add('panning');
+    lastClickWasShort=true;
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!dragging)return;
+    const dx=e.clientX-startX,dy=e.clientY-startY;
+    // If moved more than 5px, it's a pan — suppress click
+    if(Math.abs(dx)>5||Math.abs(dy)>5)lastClickWasShort=false;
+    cam.x=camStart.x+dx;cam.y=camStart.y+dy;
+    renderMap();
+  });
+  document.addEventListener('mouseup',e=>{
+    if(e.button!==0)return;
+    dragging=false;mw.classList.remove('panning');
+    // If it was a short click, let the hex click event fire normally
+  });
+  // Wheel zoom toward mouse position
+  mw.addEventListener('wheel',e=>{
+    e.preventDefault();
+    const delta=e.deltaY>0?-0.12:0.12;
+    const newZ=Math.max(CAM_Z_MIN,Math.min(CAM_Z_MAX,cam.z+delta));
+    const mx=e.clientX,my=e.clientY;
+    cam.x=mx-(mx-cam.x)*(newZ/cam.z);
+    cam.y=my-(my-cam.y)*(newZ/cam.z);
+    cam.z=newZ;
+    renderAll();
+  },{passive:false});
+  // Touch pinch-zoom
+  let touches={},lastDist=0;
+  mw.addEventListener('touchstart',e=>{
+    [...e.touches].forEach(t=>{touches[t.identifier]={x:t.clientX,y:t.clientY};});
+    if(e.touches.length===2){
+      const a=e.touches[0],b=e.touches[1];
+      lastDist=Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY);
+    }
+  });
+  mw.addEventListener('touchmove',e=>{
+    e.preventDefault();
+    if(e.touches.length===1){
+      const t=e.touches[0];const prev=touches[t.identifier];
+      if(prev){cam.x+=t.clientX-prev.x;cam.y+=t.clientY-prev.y;renderMap();}
+      touches[t.identifier]={x:t.clientX,y:t.clientY};
+    } else if(e.touches.length===2){
+      const a=e.touches[0],b=e.touches[1];
+      const dist=Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY);
+      const delta=(dist-lastDist)*0.008;lastDist=dist;
+      const mx=(a.clientX+b.clientX)/2,my=(a.clientY+b.clientY)/2;
+      const newZ=Math.max(CAM_Z_MIN,Math.min(CAM_Z_MAX,cam.z+delta));
+      cam.x=mx-(mx-cam.x)*(newZ/cam.z);cam.y=my-(my-cam.y)*(newZ/cam.z);cam.z=newZ;
+      renderAll();
+    }
+  },{passive:false});
+  mw.addEventListener('touchend',e=>{[...e.changedTouches].forEach(t=>{delete touches[t.identifier];});});
+})();
+
+// ─── SMART CTX PANEL POSITION ────────────────────────────────────────────────
+// Places the panel away from highlighted move tiles and the selected unit
+function positionCtxPanel(col,row){
+  const panel=document.getElementById('ctx-panel');
+  const W=window.innerWidth,H=window.innerHeight;
+  const{x:hxL,y:hyL}=hcenter(col,row);
+  // Convert logical → screen using camera
+  const svg=document.getElementById('game-map');
+  const rect=svg.getBoundingClientRect();
+  const vbW=parseFloat(svg.getAttribute('viewBox').split(' ')[2])||W;
+  const vbH=parseFloat(svg.getAttribute('viewBox').split(' ')[3])||H;
+  const sx=rect.width/vbW,sy=rect.height/vbH;
+  // Selected unit screen position
+  const cx=rect.left+(hxL*cam.z+cam.x)*sx;
+  const cy=rect.top+(hyL*cam.z+cam.y)*sy;
+  const effRScreen=R*cam.z*sx;
+  const PW=268,PH=Math.min(430,panel.scrollHeight+16);
+  const topH=document.getElementById('top-bar').offsetHeight+8;
+  const stripH=document.getElementById('unit-strip').offsetHeight+8;
+  const MARGIN=14;
+
+  // ── Horizontal side selection ──────────────────────────────────────────────
+  // Default: pick side with more screen space, OR opposite to unit if near edge
+  let preferRight=true;
+
+  if(moveMode&&gs.sel&&gs.hl.length>0){
+    // Find the centroid of highlighted (movable) tiles in screen space
+    let sumX=0;
+    gs.hl.forEach(hid=>{
+      const hx=gs.map[hid];
+      const{x:lx}=hcenter(hx.col,hx.row);
+      sumX+=rect.left+(lx*cam.z+cam.x)*sx;
+    });
+    const hlCentroidX=sumX/gs.hl.length;
+    // If most tiles are to the right of the unit → panel goes LEFT; and vice versa
+    preferRight=hlCentroidX<cx;
+  } else if(attackMode&&gs.sel){
+    // Gather enemy tile screen positions
+    const targets=[gs.sel.hexId,...(NBR[gs.sel.hexId]||[])].filter(hid=>{
+      return gs.units.some(u=>u.hexId===hid&&u.player!==gs.sel.player&&u.hp>0);
+    });
+    if(targets.length>0){
+      let sumX=0;
+      targets.forEach(hid=>{
+        const hx=gs.map[hid];
+        const{x:lx}=hcenter(hx.col,hx.row);
+        sumX+=rect.left+(lx*cam.z+cam.x)*sx;
+      });
+      const tCentroidX=sumX/targets.length;
+      preferRight=tCentroidX<cx;
+    } else {
+      preferRight=cx/W<0.5;
+    }
+  } else {
+    // No active mode: pick side with more room
+    const spaceRight=W-cx-effRScreen-MARGIN;
+    const spaceLeft=cx-effRScreen-MARGIN;
+    preferRight=spaceRight>=spaceLeft;
+  }
+
+  let left;
+  if(preferRight){
+    left=Math.min(cx+effRScreen+MARGIN,W-PW-MARGIN);
+  } else {
+    left=Math.max(cx-effRScreen-MARGIN-PW,MARGIN);
+  }
+  // If preferred side doesn't fit, try the other
+  if(left<MARGIN)left=Math.min(cx+effRScreen+MARGIN,W-PW-MARGIN);
+  if(left+PW>W-MARGIN)left=Math.max(cx-effRScreen-MARGIN-PW,MARGIN);
+
+  let top=cy-PH/2;
+  top=Math.max(topH,Math.min(H-stripH-PH-MARGIN,top));
+  panel.style.left=left+'px';panel.style.top=top+'px';panel.style.right='auto';panel.style.bottom='auto';
+}
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let gs={};let divIdx={patriot:0,royalist:0};
+let multiMode=false,multiSelected=[];
+let moveMode=false,attackMode=false;
+let tileCycleIdx={};let gameOver=false;
+
+function nextDiv(p){const n=DIV[p][divIdx[p]%DIV[p].length];divIdx[p]++;return n;}
+function initGame(){
+  divIdx={patriot:0,royalist:0};multiMode=false;multiSelected=[];moveMode=false;attackMode=false;tileCycleIdx={};gameOver=false;
+  cam={x:0,y:0,z:1};
+  gs={turn:1,cur:'patriot',
+    pl:{
+      patriot:{gold:80},   // Patriots: tighter economy, compensated by free militia
+      royalist:{gold:180}  // Royalists: Crown treasury, large starting reserve
+    },
+    map:JSON.parse(JSON.stringify(MAP_DATA)),units:[],uid:1,sel:null,selHex:null,hl:[],buildings:{},fieldBlds:{},fortifs:{}};
+  spawn('patriot','granaderos',1);spawn('patriot','infanteria',16);spawn('patriot','caballeria',9);spawn('patriot','artilleria',25);
+  spawn('royalist','infanteria',4);spawn('royalist','caballeria',12);spawn('royalist','artilleria',13);spawn('royalist','granaderos',37);
+  refreshStats();renderAll();hideCtx();
+  log('Campaña iniciada — Patriotas: milicianos llegan cada turno por los Pasos. Realistas: ventaja de oro.');
+}
+function spawn(p,type,hexId){
+  const t=UT[type];
+  gs.units.push({id:gs.uid++,player:p,type,divName:nextDiv(p),name:t.name,icon:t.icon,hp:t.hp,maxHp:t.hp,atk:t.atk,def:t.def,mov:t.mov,range:t.range,canFortify:t.canFortify,hexId,moved:false,attacked:false,shotsLeft:0});
+}
+function alive(p){return gs.units.filter(u=>u.player===p&&u.hp>0);}
+function atHex(h){return gs.units.filter(u=>u.hexId===h&&u.hp>0);}
+function ownAtHex(h,p){return atHex(h).filter(u=>u.player===p);}
+function enemyAtHex(h,p){return atHex(h).filter(u=>u.player!==p);}
+function refreshStats(){
+  gs.pl.patriot.cities=gs.map.filter(h=>h.type==='ciudad'&&h.cityOwner==='patriot').length;
+  gs.pl.royalist.cities=gs.map.filter(h=>h.type==='ciudad'&&h.cityOwner==='royalist').length;
+}
+function shotsAvail(u){if(u.type!=='artilleria')return u.attacked?0:1;return Math.max(0,(u.moved?1:2)-u.shotsLeft);}
+function unitDone(u){if(u.type==='artilleria')return shotsAvail(u)<=0;if(u.type==='granaderos')return u.attacked;return u.attacked;}
+function canUnitAttack(u){if(u.type==='artilleria')return shotsAvail(u)>0;if(u.type==='granaderos')return !u.attacked;return !u.attacked;}
+function canUnitMove(u){return !u.moved;}
+
+// ─── CTX PANEL ───────────────────────────────────────────────────────────────
+function hideCtx(){document.getElementById('ctx-panel').classList.remove('visible');}
+function showCtx(hexId){
+  const hex=gs.map[hexId];const prov=computeProvinces(gs.map);let hasContent=false;
+  // Actions
+  const showActions=gs.sel&&gs.sel.player===gs.cur;
+  document.getElementById('ctx-actions').style.display=showActions?'block':'none';
+  if(showActions){
+    hasContent=true;
+    const typeLabel={infanteria:'INF',caballeria:'CAB',artilleria:'ART',granaderos:'GRN',milicia:'MIL'};
+    const shots=gs.sel.type==='artilleria'?` (${shotsAvail(gs.sel)} disp.)`:'';
+    document.getElementById('ctx-action-title').textContent=`[${typeLabel[gs.sel.type]||'?'}] ${gs.sel.divName.split(' ').slice(0,2).join(' ')}${shots}`;
+    const bm=document.getElementById('btn-move'),ba=document.getElementById('btn-attack');
+    if(moveMode){bm.disabled=false;bm.classList.add('selecting');}else{bm.disabled=!canUnitMove(gs.sel);bm.classList.remove('selecting');}
+    if(attackMode){ba.disabled=false;ba.classList.add('selecting');}else{ba.disabled=!canUnitAttack(gs.sel);ba.classList.remove('selecting');}
+  }
+  // Tile
+  document.getElementById('ctx-tile').style.display='block';hasContent=true;
+  const ht2=HT[hex.type];const blds=gs.buildings[hexId]||[];const fb=gs.fieldBlds[hexId];const fort=gs.fortifs[hexId];
+  const p2=prov[hexId];
+  const fortDef=fort?FORTIFS[fort.type].def:0;const bldDef=blds.reduce((s,b)=>s+(b.type==='torre'?3:0),0)+(FIELD_DEF[fb?fb.type:'']||0);
+  const totalDef=ht2.def+fortDef+bldDef;
+  const provStr=p2?(()=>{const city=gs.map.find(h=>h.id===p2.cityId);return`Prov. ${city?city.name:'?'} (${p2.owner==='patriot'?'Patriotas':'Realistas'})`;})():'Tierra de nadie';
+  document.getElementById('ti-name').textContent=hex.name;
+  let info=`${ht2.name} · DEF: ${totalDef>0?'+':''}${totalDef}<br>${provStr}`;
+  if(hex.type==='ciudad')info+=hex.cityOwner?` · Capital ${hex.cityOwner==='patriot'?'Patriotas':'Realistas'}`:' · Sin control';
+  if(blds.length)info+=`<br>Edificios: ${blds.map(b=>CITY_BLDS[b.type].name).join(', ')}`;
+  if(fb&&ALL_FIELD[fb.type])info+=`<br>Campo: ${ALL_FIELD[fb.type].name}`;
+  if(fort)info+=`<br>Fortif.: ${FORTIFS[fort.type].name} (+${FORTIFS[fort.type].def} DEF)`;
+  document.getElementById('ti-body').innerHTML=info;
+  // Build — with tile name header
+  const sb=document.getElementById('ctx-build');
+  const inOwnProv=p2&&p2.owner===gs.cur;
+  const isOwnedCity=hex.type==='ciudad'&&hex.cityOwner===gs.cur;
+  const fieldMap=FIELD_BLDS[hex.type]||{};
+  if(inOwnProv&&(isOwnedCity||Object.keys(fieldMap).length>0)){
+    sb.style.display='block';hasContent=true;
+    // Tile name header
+    sb.querySelector('.ctx-title').textContent=`Construir en ${hex.name}`;
+    const grid=document.getElementById('build-grid');grid.innerHTML='';
+    if(isOwnedCity){Object.entries(CITY_BLDS).forEach(([key,b])=>{const has=blds.some(x=>x.type===key);const afford=gs.pl[gs.cur].gold>=b.cost;grid.appendChild(mkBB(b.name+(has?' [OK]':''),b.desc,has?'Constr.':'$'+b.cost,has||!afford,()=>buildCity(hexId,key)));});}
+    if(Object.keys(fieldMap).length>0){if(!fb){Object.entries(fieldMap).forEach(([key,b])=>{const afford=gs.pl[gs.cur].gold>=b.cost;grid.appendChild(mkBB(b.name,b.desc,'$'+b.cost,!afford,()=>buildField(hexId,key)));});}else if(ALL_FIELD[fb.type]){grid.appendChild(mkBB(ALL_FIELD[fb.type].name+' [OK]',ALL_FIELD[fb.type].desc,'Constr.',true,null));}}
+  } else sb.style.display='none';
+  // Recruit
+  const sr=document.getElementById('ctx-recruit');
+  const hasCuartel=blds.some(b=>b.type==='cuartel'&&b.player===gs.cur);
+  const canRec=(hex.type==='ciudad'&&hex.cityOwner===gs.cur&&hasCuartel)||(hex.type==='paso'&&inOwnProv);
+  if(canRec){sr.style.display='block';hasContent=true;document.getElementById('recruit-note').textContent=hasCuartel?`(${hex.name})`:`(Paso)`;['infanteria','caballeria','artilleria','granaderos'].forEach(t=>{document.getElementById('rb-'+t).toggleAttribute('disabled',gs.pl[gs.cur].gold<UT[t].cost);});}
+  else sr.style.display='none';
+  // Fortify
+  const sf=document.getElementById('ctx-fortify');
+  const granadHere=atHex(hexId).filter(u=>u.player===gs.cur&&u.type==='granaderos'&&!u.attacked);
+  if(granadHere.length>0){
+    sf.style.display='block';hasContent=true;
+    const fg=document.getElementById('fortify-grid');fg.innerHTML='';
+    if(gs.fortifs[hexId]){fg.innerHTML=`<div style="font-size:10px;color:var(--sand);padding:2px">${FORTIFS[gs.fortifs[hexId].type].name} ya construida.</div>`;}
+    else{Object.entries(FORTIFS).forEach(([key,f])=>{const afford=gs.pl[gs.cur].gold>=f.cost;const btn=document.createElement('div');btn.className='fortify-btn';btn.toggleAttribute('disabled',!afford);btn.innerHTML=`<div style="flex:1"><div style="font-size:10px;font-weight:600;color:var(--sand)">${f.name}</div><div style="font-size:9px;color:rgba(232,200,128,.6)">${f.desc}</div></div><span style="font-size:9px;color:var(--gold-l)">${f.cost===0?'Gratis':'$'+f.cost}</span>`;if(afford)btn.addEventListener('click',()=>buildFortif(hexId,key,granadHere[0]));fg.appendChild(btn);});}
+  } else sf.style.display='none';
+
+  if(hasContent){
+    document.getElementById('ctx-panel').classList.add('visible');
+    requestAnimationFrame(()=>positionCtxPanel(hex.col,hex.row));
+  } else hideCtx();
+}
+function mkBB(name,desc,costStr,disabled,fn){
+  const btn=document.createElement('div');btn.className='build-btn';btn.toggleAttribute('disabled',disabled);
+  btn.innerHTML=`<div class="build-info"><div class="build-name">${name}</div><div class="build-desc">${desc}</div></div><span class="build-cost">${costStr}</span>`;
+  if(!disabled&&fn)btn.addEventListener('click',fn);return btn;
+}
+
+// ─── RENDER ──────────────────────────────────────────────────────────────────
+// ─── SVG UNIT ICONS (no emoji) ───────────────────────────────────────────────
+function svgEl(tag,attrs){const el=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));return el;}
+function drawUnitIcon(type,cx,cy,r){
+  const els=[];const s=r; // use full radius as scale
+  if(type==='infanteria'){
+    // Bold crossed muskets — unmistakable military symbol
+    const sw='3';const lc='round';const sc='#d4c890';
+    // Musket 1: top-left to bottom-right
+    els.push(svgEl('line',{x1:cx-s*.52,y1:cy-s*.52,x2:cx+s*.52,y2:cy+s*.52,stroke:'#2a1a00','stroke-width':'5','stroke-linecap':lc}));
+    els.push(svgEl('line',{x1:cx-s*.52,y1:cy-s*.52,x2:cx+s*.52,y2:cy+s*.52,stroke:sc,'stroke-width':sw,'stroke-linecap':lc}));
+    // Musket 2: top-right to bottom-left
+    els.push(svgEl('line',{x1:cx+s*.52,y1:cy-s*.52,x2:cx-s*.52,y2:cy+s*.52,stroke:'#2a1a00','stroke-width':'5','stroke-linecap':lc}));
+    els.push(svgEl('line',{x1:cx+s*.52,y1:cy-s*.52,x2:cx-s*.52,y2:cy+s*.52,stroke:sc,'stroke-width':sw,'stroke-linecap':lc}));
+    // Bayonet tips
+    els.push(svgEl('line',{x1:cx+s*.52,y1:cy-s*.52,x2:cx+s*.66,y2:cy-s*.38,stroke:sc,'stroke-width':'2','stroke-linecap':lc}));
+    els.push(svgEl('line',{x1:cx-s*.52,y1:cy-s*.52,x2:cx-s*.66,y2:cy-s*.38,stroke:sc,'stroke-width':'2','stroke-linecap':lc}));
+    // Center circle
+    els.push(svgEl('circle',{cx:cx,cy:cy,r:s*.16,fill:'#2a1a00',stroke:'none'}));
+    els.push(svgEl('circle',{cx:cx,cy:cy,r:s*.1,fill:sc,stroke:'none'}));
+  } else if(type==='caballeria'){
+    // Bold rearing horse silhouette
+    const fc='#d4c060';const sw='3.5';const sc2='#1a0e00';
+    // Body (tilted ellipse)
+    els.push(svgEl('ellipse',{cx:cx+s*.05,cy:cy+s*.08,rx:s*.42,ry:s*.26,fill:sc2,stroke:'none',transform:`rotate(-20,${cx+s*.05},${cy+s*.08})`}));
+    els.push(svgEl('ellipse',{cx:cx+s*.05,cy:cy+s*.08,rx:s*.38,ry:s*.22,fill:fc,stroke:'none',transform:`rotate(-20,${cx+s*.05},${cy+s*.08})`}));
+    // Neck + head
+    els.push(svgEl('rect',{x:cx+s*.14,y:cy-s*.3,width:s*.2,height:s*.38,fill:fc,stroke:sc2,'stroke-width':'1',rx:String(s*.1),transform:`rotate(20,${cx+s*.24},${cy-s*.1})`}));
+    els.push(svgEl('ellipse',{cx:cx+s*.32,cy:cy-s*.46,rx:s*.18,ry:s*.14,fill:fc,stroke:sc2,'stroke-width':'1'}));
+    // Mane
+    els.push(svgEl('path',{d:`M${cx+s*.16},${cy-s*.28} Q${cx},${cy-s*.4} ${cx+s*.12},${cy-s*.52}`,fill:'none',stroke:'#8a6a20','stroke-width':'2.5','stroke-linecap':'round'}));
+    // Front legs rearing up
+    els.push(svgEl('line',{x1:cx-s*.1,y1:cy+s*.18,x2:cx-s*.28,y2:cy-s*.12,stroke:fc,'stroke-width':sw,'stroke-linecap':'round'}));
+    els.push(svgEl('line',{x1:cx+s*.1,y1:cy+s*.22,x2:cx+s*.26,y2:cy-s*.08,stroke:fc,'stroke-width':sw,'stroke-linecap':'round'}));
+    // Hind legs
+    els.push(svgEl('line',{x1:cx-s*.2,y1:cy+s*.2,x2:cx-s*.26,y2:cy+s*.52,stroke:fc,'stroke-width':sw,'stroke-linecap':'round'}));
+    els.push(svgEl('line',{x1:cx+s*.18,y1:cy+s*.24,x2:cx+s*.28,y2:cy+s*.52,stroke:fc,'stroke-width':sw,'stroke-linecap':'round'}));
+    // Tail
+    els.push(svgEl('path',{d:`M${cx-s*.38},${cy+s*.02} Q${cx-s*.58},${cy+s*.22} ${cx-s*.48},${cy+s*.44}`,fill:'none',stroke:'#8a6a20','stroke-width':'2.5','stroke-linecap':'round'}));
+  } else if(type==='artilleria'){
+    // Bold cannon — clear and chunky
+    const barrel='#6a6a6a';const wheel='#8a5a20';const dark='#1a1a1a';
+    // Wheels — large and clear
+    const wR=s*.32;
+    [-s*.3,s*.3].forEach(wx=>{
+      // Wheel rim
+      els.push(svgEl('circle',{cx:cx+wx,cy:cy+s*.28,r:wR,fill:'none',stroke:dark,'stroke-width':'3'}));
+      els.push(svgEl('circle',{cx:cx+wx,cy:cy+s*.28,r:wR,fill:'none',stroke:wheel,'stroke-width':'2'}));
+      // Spokes (4)
+      for(let i=0;i<4;i++){const a=i*Math.PI/4;
+        els.push(svgEl('line',{x1:cx+wx,y1:cy+s*.28,x2:cx+wx+Math.cos(a)*wR*.85,y2:cy+s*.28+Math.sin(a)*wR*.85,stroke:wheel,'stroke-width':'1.5'}));
+      }
+      // Hub
+      els.push(svgEl('circle',{cx:cx+wx,cy:cy+s*.28,r:s*.06,fill:wheel,stroke:dark,'stroke-width':'1'}));
+    });
+    // Carriage/axle
+    els.push(svgEl('rect',{x:cx-s*.34,y:cy+s*.12,width:s*.68,height:s*.14,fill:'#7a5020',stroke:dark,'stroke-width':'1',rx:'2'}));
+    // Barrel — thick and prominent
+    els.push(svgEl('rect',{x:cx-s*.5,y:cy-s*.2,width:s*.72,height:s*.32,fill:dark,stroke:'none',rx:'6'}));
+    els.push(svgEl('rect',{x:cx-s*.5,y:cy-s*.2,width:s*.72,height:s*.32,fill:barrel,stroke:'#3a3a3a','stroke-width':'1.5',rx:'6'}));
+    // Muzzle ring
+    els.push(svgEl('circle',{cx:cx+s*.22,cy:cy-s*.04,r:s*.17,fill:'#4a4a4a',stroke:'#2a2a2a','stroke-width':'2'}));
+    els.push(svgEl('circle',{cx:cx+s*.22,cy:cy-s*.04,r:s*.11,fill:'#222',stroke:'none'}));
+    // Breech (wider end)
+    els.push(svgEl('rect',{x:cx-s*.5,y:cy-s*.22,width:s*.22,height:s*.36,fill:'#5a5a5a',stroke:'#2a2a2a','stroke-width':'1',rx:'3'}));
+    // Cannonball on top
+    els.push(svgEl('circle',{cx:cx-s*.1,cy:cy-s*.32,r:s*.13,fill:'#2a2a2a',stroke:'#4a4a4a','stroke-width':'1'}));
+  } else if(type==='granaderos'){
+    // Elite grenadier: tall shako + sword + ornate details
+    const coat='#c8a030';const dark2='#1a0e00';const silver='#d0d8e8';
+    // Body/coat
+    els.push(svgEl('rect',{x:cx-s*.3,y:cy-s*.22,width:s*.6,height:s*.56,fill:'#1a3060',stroke:'#0a1a40','stroke-width':'1.5',rx:'3'}));
+    // Gold epaulettes
+    els.push(svgEl('rect',{x:cx-s*.42,y:cy-s*.22,width:s*.18,height:s*.1,fill:coat,stroke:'#8a6a00','stroke-width':'1',rx:'2'}));
+    els.push(svgEl('rect',{x:cx+s*.24,y:cy-s*.22,width:s*.18,height:s*.1,fill:coat,stroke:'#8a6a00','stroke-width':'1',rx:'2'}));
+    // Face
+    els.push(svgEl('circle',{cx:cx,cy:cy-s*.46,r:s*.24,fill:'#e8d8a0',stroke:dark2,'stroke-width':'1'}));
+    // Tall shako hat
+    els.push(svgEl('rect',{x:cx-s*.28,y:cy-s*.98,width:s*.56,height:s*.54,fill:'#0a0a2a',stroke:'#000','stroke-width':'2',rx:'3'}));
+    // Gold hat band
+    els.push(svgEl('rect',{x:cx-s*.28,y:cy-s*.96,width:s*.56,height:s*.1,fill:coat,stroke:'none'}));
+    // Hat plume
+    els.push(svgEl('path',{d:`M${cx+s*.2},${cy-s*.98} Q${cx+s*.36},${cy-s*1.28} ${cx+s*.16},${cy-s*1.22}`,fill:'none',stroke:'#cc2020','stroke-width':'3','stroke-linecap':'round'}));
+    // Badge on hat
+    els.push(svgEl('circle',{cx:cx,cy:cy-s*.82,r:s*.1,fill:coat,stroke:'#8a6a00','stroke-width':'1'}));
+    // Sword (diagonal)
+    els.push(svgEl('line',{x1:cx+s*.28,y1:cy-s*.14,x2:cx+s*.58,y2:cy-s*.72,stroke:dark2,'stroke-width':'4','stroke-linecap':'round'}));
+    els.push(svgEl('line',{x1:cx+s*.28,y1:cy-s*.14,x2:cx+s*.58,y2:cy-s*.72,stroke:silver,'stroke-width':'2.5','stroke-linecap':'round'}));
+    // Crossguard
+    els.push(svgEl('line',{x1:cx+s*.34,y1:cy-s*.3,x2:cx+s*.5,y2:cy-s*.3,stroke:coat,'stroke-width':'2.5'}));
+  } else if(type==='milicia'){
+    // Ragged volunteer: simple pike + rough clothes — visually distinct from infantería
+    // Body (rough peasant colors)
+    els.push(svgEl('circle',{cx:cx,cy:cy-s*.44,r:s*.24,fill:'#d4b880',stroke:'#4a3010','stroke-width':'1'}));
+    els.push(svgEl('rect',{x:cx-s*.24,y:cy-s*.22,width:s*.48,height:s*.5,fill:'#8a6a30',stroke:'#4a3010','stroke-width':'1',rx:'2'}));
+    // Poncho/cape diagonal stripe (distinctive)
+    els.push(svgEl('line',{x1:cx-s*.26,y1:cy-s*.18,x2:cx+s*.26,y2:cy+s*.18,stroke:'#c84020','stroke-width':'3.5','stroke-linecap':'round'}));
+    // Pike (long diagonal spear — key identifier)
+    els.push(svgEl('line',{x1:cx-s*.48,y1:cy+s*.52,x2:cx+s*.48,y2:cy-s*.72,stroke:'#1a0e00','stroke-width':'4','stroke-linecap':'round'}));
+    els.push(svgEl('line',{x1:cx-s*.48,y1:cy+s*.52,x2:cx+s*.48,y2:cy-s*.72,stroke:'#8a6a20','stroke-width':'2.5','stroke-linecap':'round'}));
+    // Spear tip
+    els.push(svgEl('polygon',{points:`${cx+s*.48},${cy-s*.72} ${cx+s*.38},${cy-s*.58} ${cx+s*.56},${cy-s*.6}`,fill:'#c0c0c0',stroke:'#606060','stroke-width':'1'}));
+    // Hat (floppy field hat — different from shako)
+    els.push(svgEl('ellipse',{cx:cx,cy:cy-s*.7,rx:s*.3,ry:s*.08,fill:'#6a5020',stroke:'#3a2a00','stroke-width':'1'}));
+    els.push(svgEl('ellipse',{cx:cx,cy:cy-s*.72,rx:s*.18,ry:s*.1,fill:'#7a6030',stroke:'#3a2a00','stroke-width':'1'}));
+  }
+  return els;
+}
+// Cuartel: fortress with battlements
+function els_push_cuartel(g,bx,by,R){
+  // Main body
+  const body=document.createElementNS('http://www.w3.org/2000/svg','rect');body.setAttribute('x',bx);body.setAttribute('y',by+R*.06);body.setAttribute('width',R*.28);body.setAttribute('height',R*.2);body.setAttribute('fill','#7a6020');body.setAttribute('stroke','#3a2a00');body.setAttribute('stroke-width','1');g.appendChild(body);
+  // Battlements (3 merlons)
+  for(let m=0;m<3;m++){const bm=document.createElementNS('http://www.w3.org/2000/svg','rect');bm.setAttribute('x',bx+m*R*.09+R*.01);bm.setAttribute('y',by);bm.setAttribute('width',R*.06);bm.setAttribute('height',R*.08);bm.setAttribute('fill','#7a6020');bm.setAttribute('stroke','#3a2a00');bm.setAttribute('stroke-width','1');g.appendChild(bm);}
+  // Gate
+  const gate=document.createElementNS('http://www.w3.org/2000/svg','rect');gate.setAttribute('x',bx+R*.1);gate.setAttribute('y',by+R*.14);gate.setAttribute('width',R*.08);gate.setAttribute('height',R*.12);gate.setAttribute('fill','#1a0e00');gate.setAttribute('rx','2');g.appendChild(gate);
+  // Gate arch
+  const arch=document.createElementNS('http://www.w3.org/2000/svg','path');arch.setAttribute('d',`M${bx+R*.1},${by+R*.14} Q${bx+R*.14},${by+R*.1} ${bx+R*.18},${by+R*.14}`);arch.setAttribute('fill','#1a0e00');arch.setAttribute('stroke','none');g.appendChild(arch);
+  // Arrow slits
+  for(let sl=0;sl<2;sl++){const slit=document.createElementNS('http://www.w3.org/2000/svg','rect');slit.setAttribute('x',bx+R*.03+sl*R*.16);slit.setAttribute('y',by+R*.1);slit.setAttribute('width',R*.028);slit.setAttribute('height',R*.08);slit.setAttribute('fill','#1a0e00');g.appendChild(slit);}
+}
+function renderAll(){refreshStats();recomputeGeom();renderMap();renderUnitList();renderHUD();}
+function renderMap(){
+  const svg=document.getElementById('game-map');svg.innerHTML='';
+  const W=svg.clientWidth||1920,H=svg.clientHeight||1080;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const prov=computeProvinces(gs.map);
+
+  // Single camera group — all map content lives inside this
+  const camG=document.createElementNS('http://www.w3.org/2000/svg','g');
+  camG.setAttribute('transform',`translate(${cam.x.toFixed(1)},${cam.y.toFixed(1)}) scale(${cam.z.toFixed(4)})`);
+  svg.appendChild(camG);
+
+  // Province fills
+  gs.map.forEach(hex=>{
+    const p=prov[hex.id];if(!p)return;
+    const{x,y}=hcenter(hex.col,hex.row);
+    const alpha=p.dist===0?0.52:p.dist===1?0.35:0.20;
+    const fill=p.owner==='patriot'?`rgba(40,100,220,${alpha})`:`rgba(200,40,40,${alpha})`;
+    const poly=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+    poly.setAttribute('points',hpts(x,y,R));poly.setAttribute('fill',fill);poly.setAttribute('stroke','none');poly.setAttribute('pointer-events','none');
+    camG.appendChild(poly);
+  });
+
+  // Pre-compute borders (used after hex tiles are drawn)
+  const{factionEdges,cityEdges}=computeBorderEdges(gs.map,prov);
+  let movT=new Set(),atkT=new Set();
+  if(moveMode&&gs.sel)gs.hl.forEach(h=>movT.add(h));
+  if(attackMode&&gs.sel){const u=gs.sel;if(u.type==='artilleria')[...hexesInRange(u.hexId,u.range)].forEach(h=>{if(enemyAtHex(h,u.player).length)atkT.add(h);});else[u.hexId,...(NBR[u.hexId]||[])].forEach(h=>{if(enemyAtHex(h,u.player).length)atkT.add(h);});}
+
+  gs.map.forEach(hex=>{
+    const{x,y}=hcenter(hex.col,hex.row);const ht=HT[hex.type];
+    const isMov=movT.has(hex.id),isAtk=atkT.has(hex.id),isSel=gs.selHex===hex.id;
+    const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','hex-g');
+    g.addEventListener('click',()=>onHexClick(hex.id));
+    g.addEventListener('mouseenter',e=>showTT(hex,prov,e));
+    g.addEventListener('mouseleave',()=>document.getElementById('map-info').classList.remove('show'));
+    const poly=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+    poly.setAttribute('points',hpts(x,y,R));poly.setAttribute('fill',ht.fill);
+    let sc=ht.stroke,sw='1.5';
+    if(isAtk){sc='#ff3030';sw='4';}else if(isMov){sc='#ffee44';sw='3.5';}else if(isSel){sc='#ffffff';sw='3';}
+    poly.setAttribute('stroke',sc);poly.setAttribute('stroke-width',sw);g.appendChild(poly);
+    if(isMov){const gw=document.createElementNS('http://www.w3.org/2000/svg','polygon');gw.setAttribute('points',hpts(x,y,R-2));gw.setAttribute('fill','rgba(255,238,68,.1)');gw.setAttribute('stroke','none');g.appendChild(gw);}
+    if(isAtk){const ar=document.createElementNS('http://www.w3.org/2000/svg','polygon');ar.setAttribute('points',hpts(x,y,R-2));ar.setAttribute('fill','rgba(255,50,50,.14)');ar.setAttribute('stroke','none');g.appendChild(ar);}
+    // ── Terrain SVG icons (no emojis) ──────────────────────────────────────
+    if(hex.type==='cordillera'){
+      for(let k=0;k<2;k++){
+        const bx=x+(k===0?-R*.21:R*.21),by=y+R*.12;
+        const t=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+        t.setAttribute('points',`${bx-R*.22},${by+R*.25} ${bx},${by-R*.28} ${bx+R*.22},${by+R*.25}`);
+        t.setAttribute('fill','#5a7a90');t.setAttribute('stroke','#3a5a70');t.setAttribute('stroke-width','1');g.appendChild(t);
+        const s=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+        s.setAttribute('points',`${bx-R*.08},${by-R*.04} ${bx},${by-R*.28} ${bx+R*.08},${by-R*.04}`);
+        s.setAttribute('fill','#ddeeff');s.setAttribute('opacity','.9');g.appendChild(s);
+      }
+    }
+    if(hex.type==='rio'){
+      const rp=document.createElementNS('http://www.w3.org/2000/svg','path');
+      rp.setAttribute('d',`M${x-R*.6},${y-R*.1} C${x-R*.15},${y+R*.18} ${x+R*.15},${y-R*.1} ${x+R*.6},${y+R*.1}`);
+      rp.setAttribute('fill','none');rp.setAttribute('stroke','#3a80b0');rp.setAttribute('stroke-width',Math.max(4,R*.09).toFixed(1));rp.setAttribute('opacity','.7');g.appendChild(rp);
+    }
+    if(hex.type==='ciudad'){
+      // Columnas del edificio
+      const cbase=document.createElementNS('http://www.w3.org/2000/svg','rect');
+      cbase.setAttribute('x',x-R*.28);cbase.setAttribute('y',y-R*.08);cbase.setAttribute('width',R*.56);cbase.setAttribute('height',R*.22);
+      cbase.setAttribute('fill','#c8a050');cbase.setAttribute('stroke','#7a5a20');cbase.setAttribute('stroke-width','1.5');cbase.setAttribute('rx','2');g.appendChild(cbase);
+      const croof=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      croof.setAttribute('points',`${x-R*.32},${y-R*.08} ${x},${y-R*.3} ${x+R*.32},${y-R*.08}`);
+      croof.setAttribute('fill','#8a6a30');croof.setAttribute('stroke','#5a4010');croof.setAttribute('stroke-width','1.5');g.appendChild(croof);
+      for(let ci=0;ci<3;ci++){
+        const col=document.createElementNS('http://www.w3.org/2000/svg','rect');
+        col.setAttribute('x',x-R*.2+ci*R*.2-R*.04);col.setAttribute('y',y-R*.06);col.setAttribute('width',R*.08);col.setAttribute('height',R*.2);
+        col.setAttribute('fill','#e8c87a');col.setAttribute('stroke','#7a5a20');col.setAttribute('stroke-width','0.8');g.appendChild(col);
+      }
+    }
+    if(hex.type==='bosque'){
+      for(let k=-1;k<=1;k++){
+        const tx=x+k*R*.27;
+        const trunk=document.createElementNS('http://www.w3.org/2000/svg','rect');
+        trunk.setAttribute('x',tx-R*.04);trunk.setAttribute('y',y+R*.04);trunk.setAttribute('width',R*.08);trunk.setAttribute('height',R*.14);
+        trunk.setAttribute('fill','#5a3a10');g.appendChild(trunk);
+        const tree=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+        tree.setAttribute('points',`${tx-R*.13},${y+R*.06} ${tx},${y-R*.16} ${tx+R*.13},${y+R*.06}`);
+        tree.setAttribute('fill','#2a6020');tree.setAttribute('stroke','#1a4010');tree.setAttribute('stroke-width','1');g.appendChild(tree);
+        const tree2=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+        tree2.setAttribute('points',`${tx-R*.1},${y-R*.04} ${tx},${y-R*.22} ${tx+R*.1},${y-R*.04}`);
+        tree2.setAttribute('fill','#3a8030');g.appendChild(tree2);
+      }
+    }
+    if(hex.type==='pampa'){
+      for(let k=0;k<4;k++){
+        const gx=x-R*.38+k*R*.25;
+        const blade=document.createElementNS('http://www.w3.org/2000/svg','path');
+        blade.setAttribute('d',`M${gx},${y+R*.18} Q${gx-R*.04},${y+R*.02} ${gx},${y-R*.06} Q${gx+R*.04},${y+R*.02} ${gx},${y+R*.18}`);
+        blade.setAttribute('fill','#4a8030');blade.setAttribute('stroke','none');blade.setAttribute('opacity','.7');g.appendChild(blade);
+      }
+    }
+    if(hex.type==='desierto'){
+      // Dunes
+      for(let k=0;k<2;k++){
+        const dn=document.createElementNS('http://www.w3.org/2000/svg','ellipse');
+        dn.setAttribute('cx',x+(k===0?-R*.18:R*.14));dn.setAttribute('cy',y+R*.1);
+        dn.setAttribute('rx',R*.22);dn.setAttribute('ry',R*.08);
+        dn.setAttribute('fill','#d4a84a');dn.setAttribute('opacity','.6');g.appendChild(dn);
+      }
+    }
+    if(hex.type==='paso'){
+      // Snow pass — two opposing diagonal slopes
+      const p1=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      p1.setAttribute('points',`${x-R*.35},${y+R*.2} ${x-R*.1},${y-R*.18} ${x+R*.15},${y+R*.2}`);
+      p1.setAttribute('fill','#8aaac0');p1.setAttribute('stroke','#5a7a90');p1.setAttribute('stroke-width','1');g.appendChild(p1);
+      const p2s=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      p2s.setAttribute('points',`${x-R*.1},${y-R*.18} ${x+R*.15},${y+R*.2} ${x+R*.38},${y-R*.08}`);
+      p2s.setAttribute('fill','#9abcd0');p2s.setAttribute('stroke','#5a7a90');p2s.setAttribute('stroke-width','1');g.appendChild(p2s);
+      // Snow caps
+      const sc1=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      sc1.setAttribute('points',`${x-R*.14},${y-R*.06} ${x-R*.1},${y-R*.18} ${x-R*.04},${y-R*.07}`);
+      sc1.setAttribute('fill','#eef4ff');sc1.setAttribute('opacity','.85');g.appendChild(sc1);
+    }
+    if(hex.type==='colina'){
+      const h1=document.createElementNS('http://www.w3.org/2000/svg','ellipse');
+      h1.setAttribute('cx',x-R*.1);h1.setAttribute('cy',y+R*.08);h1.setAttribute('rx',R*.26);h1.setAttribute('ry',R*.14);
+      h1.setAttribute('fill','#9a8030');h1.setAttribute('opacity','.75');g.appendChild(h1);
+      const h2=document.createElementNS('http://www.w3.org/2000/svg','ellipse');
+      h2.setAttribute('cx',x+R*.12);h2.setAttribute('cy',y+R*.06);h2.setAttribute('rx',R*.2);h2.setAttribute('ry',R*.12);
+      h2.setAttribute('fill','#b09440');h2.setAttribute('opacity','.7');g.appendChild(h2);
+    }
+
+    // ── Fortification (SVG lines) ───────────────────────────────────────────
+    if(gs.fortifs[hex.id]){
+      const fp=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      fp.setAttribute('points',hpts(x,y,R-4));fp.setAttribute('fill','none');
+      fp.setAttribute('stroke',gs.fortifs[hex.id].type==='reducto'?'#8a6020':'#5a7a40');
+      fp.setAttribute('stroke-width','2.5');fp.setAttribute('stroke-dasharray','6,3');fp.setAttribute('opacity','.75');g.appendChild(fp);
+      // Small tower icon (SVG, no emoji)
+      const tw=document.createElementNS('http://www.w3.org/2000/svg','rect');
+      tw.setAttribute('x',x+R*.52);tw.setAttribute('y',y-R*.78);tw.setAttribute('width',R*.22);tw.setAttribute('height',R*.28);
+      tw.setAttribute('fill','#7a6020');tw.setAttribute('stroke','#4a4010');tw.setAttribute('stroke-width','1');tw.setAttribute('rx','1');g.appendChild(tw);
+      // Battlements
+      for(let bi=0;bi<3;bi++){const bm=document.createElementNS('http://www.w3.org/2000/svg','rect');bm.setAttribute('x',x+R*.53+bi*R*.065);bm.setAttribute('y',y-R*.84);bm.setAttribute('width',R*.048);bm.setAttribute('height',R*.07);bm.setAttribute('fill','#7a6020');g.appendChild(bm);}
+    }
+
+    // ── Field buildings (SVG icons) ─────────────────────────────────────────
+    if(gs.fieldBlds[hex.id]){
+      const ft=gs.fieldBlds[hex.id].type;
+      const bx2=x+R*.6,by2=y-R*.58;
+      if(ft==='granja'){
+        // Barn shape
+        const barn=document.createElementNS('http://www.w3.org/2000/svg','rect');barn.setAttribute('x',bx2-R*.1);barn.setAttribute('y',by2);barn.setAttribute('width',R*.22);barn.setAttribute('height',R*.18);barn.setAttribute('fill','#c03020');barn.setAttribute('stroke','#7a1010');barn.setAttribute('stroke-width','1');g.appendChild(barn);
+        const roof2=document.createElementNS('http://www.w3.org/2000/svg','polygon');roof2.setAttribute('points',`${bx2-R*.12},${by2} ${bx2+R*.01},${by2-R*.1} ${bx2+R*.14},${by2}`);roof2.setAttribute('fill','#802010');g.appendChild(roof2);
+      } else if(ft==='mina'){
+        // Pickaxe shape
+        const shaft=document.createElementNS('http://www.w3.org/2000/svg','line');shaft.setAttribute('x1',bx2-R*.08);shaft.setAttribute('y1',by2+R*.12);shaft.setAttribute('x2',bx2+R*.08);shaft.setAttribute('y2',by2);shaft.setAttribute('stroke','#6a4010');shaft.setAttribute('stroke-width',R*.06);shaft.setAttribute('stroke-linecap','round');g.appendChild(shaft);
+        const head=document.createElementNS('http://www.w3.org/2000/svg','ellipse');head.setAttribute('cx',bx2+R*.08);head.setAttribute('cy',by2);head.setAttribute('rx',R*.08);head.setAttribute('ry',R*.04);head.setAttribute('fill','#888');head.setAttribute('transform',`rotate(-40,${bx2+R*.08},${by2})`);g.appendChild(head);
+      } else if(ft==='aserradero'||ft==='campamento'){
+        // Logs
+        for(let li=0;li<2;li++){const log2=document.createElementNS('http://www.w3.org/2000/svg','rect');log2.setAttribute('x',bx2-R*.1);log2.setAttribute('y',by2+li*R*.08);log2.setAttribute('width',R*.22);log2.setAttribute('height',R*.06);log2.setAttribute('fill','#8a5020');log2.setAttribute('stroke','#5a3010');log2.setAttribute('stroke-width','0.5');log2.setAttribute('rx','2');g.appendChild(log2);}
+      } else if(ft==='molino'){
+        // Mill wheel
+        const mill=document.createElementNS('http://www.w3.org/2000/svg','circle');mill.setAttribute('cx',bx2);mill.setAttribute('cy',by2+R*.06);mill.setAttribute('r',R*.1);mill.setAttribute('fill','none');mill.setAttribute('stroke','#7a6030');mill.setAttribute('stroke-width','2.5');g.appendChild(mill);
+        for(let mi=0;mi<4;mi++){const sp=document.createElementNS('http://www.w3.org/2000/svg','line');const a2=mi*Math.PI/2;sp.setAttribute('x1',bx2);sp.setAttribute('y1',by2+R*.06);sp.setAttribute('x2',bx2+Math.cos(a2)*R*.1);sp.setAttribute('y2',by2+R*.06+Math.sin(a2)*R*.1);sp.setAttribute('stroke','#7a6030');sp.setAttribute('stroke-width','1.5');g.appendChild(sp);}
+      } else if(ft==='fortin'){
+        const ftw=document.createElementNS('http://www.w3.org/2000/svg','rect');ftw.setAttribute('x',bx2-R*.09);ftw.setAttribute('y',by2);ftw.setAttribute('width',R*.2);ftw.setAttribute('height',R*.18);ftw.setAttribute('fill','#7a6020');ftw.setAttribute('stroke','#4a4010');ftw.setAttribute('stroke-width','1');g.appendChild(ftw);
+      } else {
+        // Generic: small square
+        const sq=document.createElementNS('http://www.w3.org/2000/svg','rect');sq.setAttribute('x',bx2-R*.08);sq.setAttribute('y',by2);sq.setAttribute('width',R*.16);sq.setAttribute('height',R*.16);sq.setAttribute('fill','#c8a050');sq.setAttribute('stroke','#8a6020');sq.setAttribute('stroke-width','1');g.appendChild(sq);
+      }
+    }
+
+    // ── City buildings (distinctive SVG per type) ────────────────────────────
+    (gs.buildings[hex.id]||[]).forEach((b,bi)=>{
+      const bx3=x-R*.82+bi*R*.3,by3=y-R*.74;
+      if(b.type==='cuartel'){
+        // Fortress/barracks: rectangle with battlements
+        els_push_cuartel(g,bx3,by3,R);
+      } else if(b.type==='torre'){
+        // Tower: tall narrow rectangle with pointed top
+        const tw=document.createElementNS('http://www.w3.org/2000/svg','rect');tw.setAttribute('x',bx3+R*.04);tw.setAttribute('y',by3);tw.setAttribute('width',R*.16);tw.setAttribute('height',R*.26);tw.setAttribute('fill','#8a8a8a');tw.setAttribute('stroke','#3a3a3a');tw.setAttribute('stroke-width','1');g.appendChild(tw);
+        const tp=document.createElementNS('http://www.w3.org/2000/svg','polygon');tp.setAttribute('points',`${bx3+R*.04},${by3} ${bx3+R*.12},${by3-R*.12} ${bx3+R*.2},${by3}`);tp.setAttribute('fill','#6a4a20');tp.setAttribute('stroke','#3a2a10');tp.setAttribute('stroke-width','1');g.appendChild(tp);
+        // Slit window
+        const win=document.createElementNS('http://www.w3.org/2000/svg','rect');win.setAttribute('x',bx3+R*.1);win.setAttribute('y',by3+R*.08);win.setAttribute('width',R*.04);win.setAttribute('height',R*.1);win.setAttribute('fill','#1a1a1a');g.appendChild(win);
+      } else if(b.type==='mercado'){
+        // Market: awning + stall
+        const aw=document.createElementNS('http://www.w3.org/2000/svg','polygon');aw.setAttribute('points',`${bx3},${by3+R*.08} ${bx3+R*.12},${by3} ${bx3+R*.26},${by3+R*.08}`);aw.setAttribute('fill','#c03020');aw.setAttribute('stroke','#7a1010');aw.setAttribute('stroke-width','1');g.appendChild(aw);
+        const base=document.createElementNS('http://www.w3.org/2000/svg','rect');base.setAttribute('x',bx3+R*.02);base.setAttribute('y',by3+R*.08);base.setAttribute('width',R*.22);base.setAttribute('height',R*.16);base.setAttribute('fill','#e8c870');base.setAttribute('stroke','#8a7020');base.setAttribute('stroke-width','1');g.appendChild(base);
+        // Stripes on awning
+        for(let si=0;si<3;si++){const sx=bx3+si*R*.08;const sl=document.createElementNS('http://www.w3.org/2000/svg','line');sl.setAttribute('x1',sx+R*.04);sl.setAttribute('y1',by3+R*.04);sl.setAttribute('x2',sx+R*.02);sl.setAttribute('y2',by3+R*.08);sl.setAttribute('stroke','#fff');sl.setAttribute('stroke-width','1');sl.setAttribute('opacity','.5');g.appendChild(sl);}
+      } else if(b.type==='hospital'){
+        // Hospital: white cross on red square
+        const hbox=document.createElementNS('http://www.w3.org/2000/svg','rect');hbox.setAttribute('x',bx3+R*.02);hbox.setAttribute('y',by3+R*.02);hbox.setAttribute('width',R*.22);hbox.setAttribute('height',R*.22);hbox.setAttribute('fill','#cc2020');hbox.setAttribute('stroke','#7a0000');hbox.setAttribute('stroke-width','1');hbox.setAttribute('rx','2');g.appendChild(hbox);
+        // Cross
+        const hcv=document.createElementNS('http://www.w3.org/2000/svg','rect');hcv.setAttribute('x',bx3+R*.11);hcv.setAttribute('y',by3+R*.05);hcv.setAttribute('width',R*.06);hcv.setAttribute('height',R*.16);hcv.setAttribute('fill','#fff');g.appendChild(hcv);
+        const hch=document.createElementNS('http://www.w3.org/2000/svg','rect');hch.setAttribute('x',bx3+R*.05);hch.setAttribute('y',by3+R*.11);hch.setAttribute('width',R*.16);hch.setAttribute('height',R*.06);hch.setAttribute('fill','#fff');g.appendChild(hch);
+      }
+    });
+
+    // ── City owner flag ─────────────────────────────────────────────────────
+    if(hex.type==='ciudad'&&hex.cityOwner){
+      const fc=hex.cityOwner==='patriot'?'#1a4a8e':'#8a1a1a';
+      const fl=document.createElementNS('http://www.w3.org/2000/svg','rect');fl.setAttribute('x',x-R*.84);fl.setAttribute('y',y-R*.9);fl.setAttribute('width',R*.56);fl.setAttribute('height',R*.3);fl.setAttribute('fill',fc);fl.setAttribute('opacity','.92');fl.setAttribute('rx','2');g.appendChild(fl);
+      const ft=document.createElementNS('http://www.w3.org/2000/svg','text');ft.setAttribute('x',x-R*.56);ft.setAttribute('y',y-R*.66);ft.setAttribute('text-anchor','middle');ft.setAttribute('font-size',Math.max(8,R*.17).toFixed(0));ft.setAttribute('fill','#fff');ft.setAttribute('font-weight','bold');ft.textContent=hex.cityOwner==='patriot'?'PAT':'REA';g.appendChild(ft);
+    }
+
+    // ── Units (SVG shapes, no emoji) ────────────────────────────────────────
+    atHex(hex.id).forEach((unit,idx)=>{
+      const ux=x+(idx%2===0?-R*.27:R*.27);const uy=y+(idx<2?R*.08:R*.46);
+      const isSelu=gs.sel&&gs.sel.id===unit.id;const isMulti=multiSelected.some(x=>x.id===unit.id);
+      const bc=unit.player==='patriot'?'#1a4a8e':'#8a1a1a';
+      const sc=isSelu?'#ffee44':isMulti?'#ff8800':(unit.player==='patriot'?'#4a7ace':'#c04040');
+      const cr=Math.max(13,R*.28);
+      if(isSelu||isMulti){
+        const ring=document.createElementNS('http://www.w3.org/2000/svg','circle');ring.setAttribute('cx',ux);ring.setAttribute('cy',uy);ring.setAttribute('r',cr+5);ring.setAttribute('fill',isSelu?'rgba(255,238,68,.18)':'rgba(255,136,0,.18)');ring.setAttribute('stroke',sc);ring.setAttribute('stroke-width','2.5');g.appendChild(ring);
+      }
+      const circ=document.createElementNS('http://www.w3.org/2000/svg','circle');circ.setAttribute('cx',ux);circ.setAttribute('cy',uy);circ.setAttribute('r',cr);circ.setAttribute('fill',bc);circ.setAttribute('stroke',sc);circ.setAttribute('stroke-width',isSelu||isMulti?'3':'1.5');g.appendChild(circ);
+      // SVG unit icon based on type
+      const ut=drawUnitIcon(unit.type,ux,uy,cr);ut.forEach(el=>g.appendChild(el));
+      // HP bar
+      const hpr=unit.hp/unit.maxHp;const bw=cr*2;
+      const hbg=document.createElementNS('http://www.w3.org/2000/svg','rect');hbg.setAttribute('x',ux-cr);hbg.setAttribute('y',uy+cr+3);hbg.setAttribute('width',bw.toFixed(1));hbg.setAttribute('height','4');hbg.setAttribute('fill','#000');hbg.setAttribute('rx','1');g.appendChild(hbg);
+      const hfg=document.createElementNS('http://www.w3.org/2000/svg','rect');hfg.setAttribute('x',ux-cr);hfg.setAttribute('y',uy+cr+3);hfg.setAttribute('width',(bw*hpr).toFixed(1));hfg.setAttribute('height','4');hfg.setAttribute('fill',hpr>.5?'#4caf50':hpr>.25?'#ff9800':'#f44336');hfg.setAttribute('rx','1');g.appendChild(hfg);
+    });
+
+    // ── Label: ONLY cities get their name on the map — centered inside hex ──
+    if(hex.type==='ciudad'){
+      const fs=Math.max(9,R*.18);
+      const cityName=hex.name.length>14?hex.name.slice(0,13)+'…':hex.name;
+      // Semi-transparent pill background for readability
+      const lblBg=document.createElementNS('http://www.w3.org/2000/svg','rect');
+      const estW=cityName.length*fs*.58;
+      lblBg.setAttribute('x',(x-estW/2-4).toFixed(1));lblBg.setAttribute('y',(y+R*.28).toFixed(1));
+      lblBg.setAttribute('width',(estW+8).toFixed(1));lblBg.setAttribute('height',(fs*1.3).toFixed(1));
+      lblBg.setAttribute('fill','rgba(18,10,4,0.68)');lblBg.setAttribute('rx','3');lblBg.setAttribute('pointer-events','none');
+      g.appendChild(lblBg);
+      const lbl=document.createElementNS('http://www.w3.org/2000/svg','text');
+      lbl.setAttribute('x',x.toFixed(1));lbl.setAttribute('y',(y+R*.28+fs*1.0).toFixed(1));
+      lbl.setAttribute('text-anchor','middle');lbl.setAttribute('font-size',fs.toFixed(0));
+      lbl.setAttribute('fill','#f0e4c0');lbl.setAttribute('font-weight','700');
+      lbl.setAttribute('font-family','Cinzel,serif');lbl.setAttribute('pointer-events','none');
+      lbl.textContent=cityName;g.appendChild(lbl);
+    }
+    camG.appendChild(g);
+  });
+
+  // ── BORDER OVERLAY — drawn on top of all hex tiles ────────────────────────
+  const borderG=document.createElementNS('http://www.w3.org/2000/svg','g');
+  borderG.setAttribute('pointer-events','none');
+  camG.appendChild(borderG);
+
+  // City outlines: colored ring around every ciudad tile
+  cityEdges.forEach(b=>{
+    const glow=document.createElementNS('http://www.w3.org/2000/svg','line');
+    glow.setAttribute('x1',b.x1);glow.setAttribute('y1',b.y1);glow.setAttribute('x2',b.x2);glow.setAttribute('y2',b.y2);
+    glow.setAttribute('stroke','rgba(0,0,0,0.6)');glow.setAttribute('stroke-width','12');glow.setAttribute('stroke-linecap','butt');
+    borderG.appendChild(glow);
+    const main=document.createElementNS('http://www.w3.org/2000/svg','line');
+    main.setAttribute('x1',b.x1);main.setAttribute('y1',b.y1);main.setAttribute('x2',b.x2);main.setAttribute('y2',b.y2);
+    const cityColor=b.owner==='patriot'?'#66aaff':b.owner==='royalist'?'#ff5555':'#d4a030';
+    main.setAttribute('stroke',cityColor);main.setAttribute('stroke-width','6');main.setAttribute('stroke-linecap','butt');
+    borderG.appendChild(main);
+    const shine=document.createElementNS('http://www.w3.org/2000/svg','line');
+    shine.setAttribute('x1',b.x1);shine.setAttribute('y1',b.y1);shine.setAttribute('x2',b.x2);shine.setAttribute('y2',b.y2);
+    shine.setAttribute('stroke','rgba(255,248,200,0.8)');shine.setAttribute('stroke-width','2');shine.setAttribute('stroke-linecap','butt');
+    borderG.appendChild(shine);
+  });
+
+  // Faction borders: thick line between different-owner territories
+  factionEdges.forEach(b=>{
+    const shadow=document.createElementNS('http://www.w3.org/2000/svg','line');
+    shadow.setAttribute('x1',b.x1);shadow.setAttribute('y1',b.y1);shadow.setAttribute('x2',b.x2);shadow.setAttribute('y2',b.y2);
+    shadow.setAttribute('stroke','rgba(0,0,0,0.75)');shadow.setAttribute('stroke-width','16');shadow.setAttribute('stroke-linecap','butt');
+    borderG.appendChild(shadow);
+    const main=document.createElementNS('http://www.w3.org/2000/svg','line');
+    main.setAttribute('x1',b.x1);main.setAttribute('y1',b.y1);main.setAttribute('x2',b.x2);main.setAttribute('y2',b.y2);
+    main.setAttribute('stroke',b.owner==='patriot'?'#1a55dd':'#dd1a1a');
+    main.setAttribute('stroke-width','9');main.setAttribute('stroke-linecap','butt');
+    borderG.appendChild(main);
+    const hi=document.createElementNS('http://www.w3.org/2000/svg','line');
+    hi.setAttribute('x1',b.x1);hi.setAttribute('y1',b.y1);hi.setAttribute('x2',b.x2);hi.setAttribute('y2',b.y2);
+    hi.setAttribute('stroke',b.owner==='patriot'?'#99ccff':'#ff9999');
+    hi.setAttribute('stroke-width','3');hi.setAttribute('stroke-linecap','butt');hi.setAttribute('opacity','0.95');
+    borderG.appendChild(hi);
+  });
+}
+
+function showTT(hex,prov,evt){
+  const ht=HT[hex.type];const here=atHex(hex.id);const p=prov?prov[hex.id]:null;
+  const blds=(gs.buildings[hex.id]||[]).map(b=>CITY_BLDS[b.type].icon+CITY_BLDS[b.type].name).join(', ');
+  const fb=gs.fieldBlds[hex.id];const fbStr=fb&&ALL_FIELD[fb.type]?ALL_FIELD[fb.type].icon+ALL_FIELD[fb.type].name:'';
+  const fort=gs.fortifs[hex.id];
+  let pname='Tierra de nadie';
+  if(p){const city=gs.map.find(h=>h.id===p.cityId);pname=`${p.owner==='patriot'?'🇦🇷':'👑'} Prov. ${city?city.name:'?'}`;}
+  const mi=document.getElementById('map-info');
+  document.getElementById('mi-title').textContent=hex.name;
+  document.getElementById('mi-body').innerHTML=`${ht.name} · ${pname}`+(hex.type==='ciudad'&&hex.cityOwner?`<br>Capital ${hex.cityOwner==='patriot'?'🇦🇷':'👑'}`:'')+
+    (blds?`<br>${blds}`:'')+(fbStr?`<br>${fbStr}`:'')+(fort?`<br>${FORTIFS[fort.type].icon}${FORTIFS[fort.type].name}`:'')+(here.length?`<br>${here.map(u=>u.icon+u.divName.split(' ')[0]).join(', ')}`:'');
+  let left=evt.clientX+18,top=evt.clientY-40;
+  if(left+230>window.innerWidth)left=evt.clientX-240;
+  if(top<0)top=evt.clientY+20;
+  mi.style.left=left+'px';mi.style.top=top+'px';
+  mi.classList.add('show');
+}
+
+function renderUnitList(){
+  const inner=document.getElementById('unit-list-inner');inner.innerHTML='';
+  const units=alive(gs.cur);
+  document.getElementById('ul-label').textContent=`⚔ Divisiones (${units.length})`;
+  if(!units.length){inner.innerHTML='<div style="font-size:10px;color:var(--sand);font-style:italic;padding:5px">Sin divisiones.</div>';return;}
+  units.forEach(u=>{
+    const hpr=u.hp/u.maxHp;const hc=hpr>.6?'hi':hpr>.3?'md':'lo';
+    const isSel=gs.sel&&gs.sel.id===u.id;const isMulti=multiSelected.some(x=>x.id===u.id);
+    const typeLabel={infanteria:'INF',caballeria:'CAB',artilleria:'ART',granaderos:'GRN',milicia:'MIL'};
+    const shots=u.type==='artilleria'?` (${shotsAvail(u)})` :'';
+    const card=document.createElement('div');
+    let cls='uc';if(isSel)cls+=' sel';if(isMulti)cls+=' multi-sel';if(unitDone(u)&&!isSel&&!isMulti)cls+=' done';
+    card.className=cls;
+    card.innerHTML=`<div class="uc-top"><span style="font-family:'Cinzel',serif;font-size:9px;font-weight:700;color:${u.player==='patriot'?'var(--pat-t)':'var(--roy-t)'}">${typeLabel[u.type]||'?'}${shots}</span></div><div class="uc-name">${u.name}</div><div class="uc-div">${u.divName}</div><div class="uc-stat">HP:${u.hp} ATK:${u.atk}</div><div class="hpbar"><div class="hpfill ${hc}" style="width:${Math.round(hpr*100)}%"></div></div>`;
+    card.addEventListener('click',()=>onUnitCardClick(u.id));inner.appendChild(card);
+  });
+}
+function renderHUD(){
+  const p=gs.pl.patriot,r=gs.pl.royalist;
+  document.getElementById('p-gold').textContent=p.gold;document.getElementById('p-troops').textContent=alive('patriot').length;document.getElementById('p-cities').textContent=p.cities||0;
+  document.getElementById('r-gold').textContent=r.gold;document.getElementById('r-troops').textContent=alive('royalist').length;document.getElementById('r-cities').textContent=r.cities||0;
+  document.getElementById('turn-num').textContent=gs.turn;
+  const at=document.getElementById('active-tag');at.textContent=gs.cur==='patriot'?'Patriotas':'Realistas';at.className=gs.cur;
+}
+
+// ─── INTERACTIONS ────────────────────────────────────────────────────────────
+function onUnitCardClick(id){
+  const u=gs.units.find(x=>x.id===id);if(!u)return;
+  if(multiMode&&u.player===gs.cur){toggleMultiUnit(u);renderUnitList();if(gs.selHex!==null)showCtx(gs.selHex);return;}
+  if(u.player===gs.cur){selectUnit(id);}
+  else if(attackMode&&gs.sel){doAttackUnit(gs.sel,u);}
+}
+function selectUnit(id){
+  const u=gs.units.find(x=>x.id===id);if(!u||u.player!==gs.cur)return;
+  moveMode=false;attackMode=false;gs.sel=u;gs.selHex=u.hexId;gs.hl=movable(u);
+  renderAll();showCtx(u.hexId);
+}
+function movable(u){
+  if(u.moved)return[];
+  const reach=[];const q=[{h:u.hexId,mv:u.mov}];const vis=new Set([u.hexId]);
+  while(q.length){const{h,mv}=q.shift();if(mv===0)continue;(NBR[h]||[]).forEach(n=>{if(vis.has(n))return;if(enemyAtHex(n,u.player).length>0){vis.add(n);return;}vis.add(n);reach.push(n);if(mv>1)q.push({h:n,mv:mv-1});});}
+  return reach;
+}
+function onHexClick(hexId){
+  // ── Move mode: pick destination ────────────────────────────────────────────
+  if(moveMode&&gs.sel){
+    if(gs.hl.includes(hexId)){
+      if(enemyAtHex(hexId,gs.sel.player).length>0){log('⚠ Tile ocupada por el enemigo.');moveMode=false;gs.selHex=hexId;renderAll();showCtx(hexId);return;}
+      doMoveUnit(gs.sel,hexId);
+    } else {
+      moveMode=false;
+      gs.selHex=hexId;
+      const own=ownAtHex(hexId,gs.cur);
+      if(own.length){selectUnit(own[0].id);return;}
+      gs.sel=null;gs.hl=[];renderAll();showCtx(hexId);
+    }
+    return;
+  }
+
+  // ── Attack mode: pick target ───────────────────────────────────────────────
+  if(attackMode&&gs.sel){
+    const enemies=enemyAtHex(hexId,gs.sel.player);
+    if(enemies.length>0){doAttackUnit(gs.sel,enemies[0]);return;}
+    attackMode=false;
+    gs.selHex=hexId;
+    const own=ownAtHex(hexId,gs.cur);
+    if(own.length){selectUnit(own[0].id);return;}
+    gs.sel=null;gs.hl=[];renderAll();showCtx(hexId);
+    return;
+  }
+
+  // ── Normal click ───────────────────────────────────────────────────────────
+  const own=ownAtHex(hexId,gs.cur);
+  const anyUnits=atHex(hexId).length>0;
+
+  if(own.length){
+    // Already selected a unit on this same tile → cycle to next unit on tile
+    if(gs.sel&&gs.sel.hexId===hexId&&gs.selHex===hexId){
+      const idx=(tileCycleIdx[hexId]||0)%own.length;
+      tileCycleIdx[hexId]=(idx+1);
+      // If we've cycled through all units, select the tile itself (deselect unit)
+      if(tileCycleIdx[hexId]>own.length){
+        tileCycleIdx[hexId]=0;
+        gs.sel=null;gs.hl=[];gs.selHex=hexId;
+        renderAll();showCtx(hexId);
+        return;
+      }
+      selectUnit(own[idx].id);
+      return;
+    }
+    // First click on tile with own units: select first unit
+    tileCycleIdx[hexId]=1;
+    selectUnit(own[0].id);
+    return;
+  }
+
+  // Clicking a tile with only enemy units or empty: deselect unit, just show tile info
+  gs.sel=null;gs.hl=[];gs.selHex=hexId;
+  renderAll();showCtx(hexId);
+}
+function toggleMoveMode(){
+  if(!gs.sel||!canUnitMove(gs.sel))return;
+  attackMode=false;moveMode=!moveMode;gs.hl=movable(gs.sel);renderAll();if(gs.selHex!==null)showCtx(gs.selHex);
+}
+function toggleAttackMode(){
+  if(!gs.sel||!canUnitAttack(gs.sel))return;
+  moveMode=false;attackMode=!attackMode;renderAll();if(gs.selHex!==null)showCtx(gs.selHex);
+}
+function doMoveUnit(u,h){
+  moveMode=false;const to=gs.map[h];u.hexId=h;u.moved=true;
+  if(to.type==='ciudad')captureCity(h,u.player);
+  gs.hl=[];gs.selHex=h;refreshStats();log(`${u.icon} ${u.divName} → ${to.name}.`);
+  checkVictory();renderAll();showCtx(h);
+}
+function doAttackUnit(atk,def){
+  attackMode=false;
+  if(atk.type==='artilleria'){
+    const dist=hexDist(atk.hexId,def.hexId);if(dist>atk.range){log('Objetivo fuera de rango.');renderAll();if(gs.selHex!==null)showCtx(gs.selHex);return;}
+    atk.shotsLeft=(atk.shotsLeft||0)+1;if(atk.shotsLeft>=(atk.moved?1:2))atk.attacked=true;combat(atk,def,true);
+  } else {
+    const dist=hexDist(atk.hexId,def.hexId);if(dist>1){log('Demasiado lejos.');renderAll();if(gs.selHex!==null)showCtx(gs.selHex);return;}
+    atk.attacked=true;combat(atk,def,false);
+  }
+  gs.hl=[];refreshStats();checkVictory();renderAll();if(gs.selHex!==null)showCtx(gs.selHex);
+}
+function captureCity(hexId,player){
+  const hex=gs.map[hexId];if(hex.cityOwner===player)return;
+  const prev=hex.cityOwner;hex.cityOwner=player;
+  if(gs.buildings[hexId])gs.buildings[hexId]=gs.buildings[hexId].filter(b=>b.player===player);
+  log(`${player==='patriot'?'🇦🇷':'👑'} ¡${hex.name} capturada!${prev?' (antes '+(prev==='patriot'?'PAT':'REA')+')':''}`);
+}
+function combat(atk,def,isArt){
+  const dh=HT[gs.map[def.hexId].type];
+  const bldDef=(gs.buildings[def.hexId]||[]).reduce((s,b)=>s+(b.type==='torre'?3:0),0);
+  const fortDef=gs.fortifs[def.hexId]?FORTIFS[gs.fortifs[def.hexId].type].def:0;
+  const fieldDef=FIELD_DEF[gs.fieldBlds[def.hexId]?gs.fieldBlds[def.hexId].type:'']||0;
+  let atkBonus=0;if(gs.fortifs[atk.hexId]&&gs.fortifs[atk.hexId].type==='reducto'&&gs.fortifs[atk.hexId].player===atk.player)atkBonus=2;
+  const rawAtk=atk.atk+atkBonus+Math.floor(Math.random()*6)-2;
+  const rawDef=def.def+dh.def+bldDef+fortDef+fieldDef+Math.floor(Math.random()*4);
+  const dmg=Math.max(1,rawAtk-rawDef);def.hp=Math.max(0,def.hp-dmg);
+  const as=atk.player==='patriot'?'🇦🇷':'👑';const ds=def.player==='patriot'?'🇦🇷':'👑';
+  if(def.hp<=0){
+    gs.units=gs.units.filter(u=>u.id!==def.id);
+    if(gs.map[def.hexId].type==='ciudad'&&!atHex(def.hexId).some(u=>u.player===def.player))captureCity(def.hexId,atk.player);
+    if(!isArt)atk.hexId=def.hexId;
+    showFlash(isArt?'💥 ¡BOMBARDEO!':`💥 ${atk.divName.split(' ')[0]} derrota al enemigo`,`${as}${atk.icon} causó ${dmg} dmg\n${ds}${def.icon} ${def.divName} ELIMINADA${isArt?'\n🎯 A distancia':''}`);
+    log(`${as} ${atk.divName} elimina a ${ds} ${def.divName} (${dmg} dmg)${isArt?' [B]':''}`);
+  } else {
+    let ctrMsg='';
+    if(!isArt){const ctr=Math.max(1,Math.floor(def.atk*.4+Math.random()*3)-atk.def);atk.hp=Math.max(0,atk.hp-ctr);ctrMsg=`\nContraataque: ${ctr} → HP:${atk.hp}/${atk.maxHp}`;if(atk.hp<=0){gs.units=gs.units.filter(u=>u.id!==atk.id);ctrMsg+='\n¡Atacante eliminado!';}}
+    showFlash(`⚔ ${atk.divName.split(' ')[0]}${isArt?' bombardea':' ataca'}`,`${dmg} dmg → ${ds}${def.icon} HP:${def.hp}/${def.maxHp}${ctrMsg}${isArt?'\n🎯 A distancia':''}`);
+    log(`${as}→${ds} ${def.divName}: ${dmg} dmg (HP:${def.hp})${isArt?' [B]':''}`);
+  }
+}
+function showFlash(t,b){const fl=document.getElementById('combat-flash');document.getElementById('cf-title').textContent=t;document.getElementById('cf-body').innerHTML=b.replace(/\n/g,'<br>');fl.style.opacity='1';setTimeout(()=>{fl.style.opacity='0';},2500);}
+
+function buildCity(hexId,type){
+  const b=CITY_BLDS[type];const pl=gs.pl[gs.cur];if(pl.gold<b.cost||gs.map[hexId].cityOwner!==gs.cur)return;
+  pl.gold-=b.cost;if(!gs.buildings[hexId])gs.buildings[hexId]=[];gs.buildings[hexId].push({type,player:gs.cur});
+  log(`${gs.cur==='patriot'?'🇦🇷':'👑'} ${b.icon} ${b.name} en ${gs.map[hexId].name}`);renderAll();showCtx(hexId);
+}
+function buildField(hexId,type){
+  const b=ALL_FIELD[type];const pl=gs.pl[gs.cur];const prov=computeProvinces(gs.map);const p=prov[hexId];
+  if(!b||pl.gold<b.cost||!p||p.owner!==gs.cur){log('⚠ Solo en tu provincia.');return;}
+  pl.gold-=b.cost;gs.fieldBlds[hexId]={type,player:gs.cur};
+  log(`${gs.cur==='patriot'?'🇦🇷':'👑'} ${b.icon} ${b.name} en ${gs.map[hexId].name}`);renderAll();showCtx(hexId);
+}
+function buildFortif(hexId,type,gran){
+  const f=FORTIFS[type];const pl=gs.pl[gs.cur];if(pl.gold<f.cost)return;
+  pl.gold-=f.cost;gs.fortifs[hexId]={type,player:gs.cur};gran.moved=true;gran.attacked=true;
+  log(`🎖 ${gran.divName} construyó ${f.icon} ${f.name}`);renderAll();showCtx(hexId);
+}
+function toggleMultiSelect(){
+  multiMode=!multiMode;multiSelected=[];gs.sel=null;gs.hl=[];moveMode=false;attackMode=false;
+  document.getElementById('btn-multi').textContent=`Multi-ataque ${multiMode?'ON ✓':'OFF'}`;
+  document.getElementById('btn-multi').className='ab ab-multi'+(multiMode?' on':'');
+  renderAll();if(gs.selHex!==null)showCtx(gs.selHex);else hideCtx();
+}
+function toggleMultiUnit(u){const idx=multiSelected.findIndex(x=>x.id===u.id);if(idx>=0)multiSelected.splice(idx,1);else if(!u.attacked)multiSelected.push(u);}
+function passUnit(){
+  if(!gs.sel)return;
+  gs.sel.moved=true;gs.sel.attacked=true;if(gs.sel.type==='artilleria')gs.sel.shotsLeft=99;
+  log(`${gs.sel.icon} ${gs.sel.divName} mantiene posición.`);
+  gs.sel=null;gs.hl=[];moveMode=false;attackMode=false;
+  renderAll();if(gs.selHex!==null)showCtx(gs.selHex);else hideCtx();
+}
+function recruitUnit(type){
+  const t=UT[type];const pl=gs.pl[gs.cur];if(gs.selHex===null||pl.gold<t.cost)return;
+  pl.gold-=t.cost;spawn(gs.cur,type,gs.selHex);
+  log(`${gs.cur==='patriot'?'🇦🇷':'👑'} ${t.icon} "${gs.units[gs.units.length-1].divName}" en ${gs.map[gs.selHex].name}`);
+  refreshStats();renderAll();showCtx(gs.selHex);
+}
+function endTurn(){
+  if(gameOver)return;
+  gs.units.filter(u=>u.player===gs.cur).forEach(u=>{u.moved=false;u.attacked=false;u.shotsLeft=0;});
+  gs.map.forEach(hex=>{
+    if((gs.buildings[hex.id]||[]).some(b=>b.type==='hospital'&&b.player===gs.cur)){const heal=h=>{atHex(h).filter(u=>u.player===gs.cur).forEach(u=>{u.hp=Math.min(u.maxHp,u.hp+5);});};heal(hex.id);(NBR[hex.id]||[]).forEach(heal);}
+    if(gs.fieldBlds[hex.id]&&gs.fieldBlds[hex.id].type==='campamento'&&gs.fieldBlds[hex.id].player===gs.cur)atHex(hex.id).filter(u=>u.player===gs.cur).forEach(u=>{u.hp=Math.min(u.maxHp,u.hp+3);});
+  });
+  gs.cur=gs.cur==='patriot'?'royalist':'patriot';
+  gs.sel=null;gs.hl=[];moveMode=false;attackMode=false;multiMode=false;multiSelected=[];
+  document.getElementById('btn-multi').textContent='Multi-ataque OFF';document.getElementById('btn-multi').className='ab ab-multi';
+  hideCtx();
+  if(gs.cur==='patriot'){gs.turn++;collectGold();}
+  log(`── Turno ${gs.turn}: ${gs.cur==='patriot'?'🇦🇷 Patriotas':'👑 Realistas'} ──`);
+  if(gs.cur==='royalist')setTimeout(aiTurn,900);
+  renderAll();
+}
+function collectGold(){
+  ['patriot','royalist'].forEach(pl=>{
+    let inc=gs.map.filter(h=>h.type==='ciudad'&&h.cityOwner===pl).reduce((s,h)=>s+HT.ciudad.gold,0);
+    gs.map.forEach(h=>{(gs.buildings[h.id]||[]).filter(b=>b.player===pl).forEach(b=>{if(b.type==='cuartel')inc+=5;if(b.type==='mercado')inc+=10;});});
+    gs.map.forEach(h=>{if(gs.fieldBlds[h.id]&&gs.fieldBlds[h.id].player===pl)inc+=FIELD_GOLD[gs.fieldBlds[h.id].type]||0;});
+    // ── REALISTAS: Bono de la Corona (+40% sobre ingresos de ciudades) ─────
+    if(pl==='royalist'){
+      const cityInc=gs.map.filter(h=>h.type==='ciudad'&&h.cityOwner===pl).length*HT.ciudad.gold;
+      const bonus=Math.floor(cityInc*0.4);
+      inc+=bonus;
+      if(bonus>0)log(`Corona: +${bonus} oro (bono realista).`);
+    }
+    gs.pl[pl].gold+=inc;if(inc>0)log(`${pl==='patriot'?'Patriotas':'Realistas'} +${inc} oro.`);
+  });
+
+  // ── PATRIOTAS: Milicianos llegan por los Pasos Andinos cada turno ─────────
+  const pasoIds=gs.map.filter(h=>h.type==='paso'&&h.cityOwner==='patriot').map(h=>h.id);
+  if(pasoIds.length>0){
+    const withCount=pasoIds.map(id=>({id,count:ownAtHex(id,'patriot').length}));
+    withCount.sort((a,b)=>a.count-b.count);
+    const target=withCount[0];
+    if(target.count<3){
+      const t=UT['milicia'];
+      gs.units.push({id:gs.uid++,player:'patriot',type:'milicia',divName:'Milicias del Paso',
+        name:t.name,icon:t.icon,hp:t.hp,maxHp:t.hp,atk:t.atk,def:t.def,
+        mov:t.mov,range:t.range,canFortify:false,
+        hexId:target.id,moved:false,attacked:false,shotsLeft:0});
+      const pasoName=gs.map.find(h=>h.id===target.id).name;
+      log(`Patriotas: milicias llegan por ${pasoName}.`);
+    }
+  }
+}
+function aiTurn(){
+  if(gameOver)return;
+  alive('royalist').forEach(u=>{
+    if(u.type==='artilleria'){const inR=[...hexesInRange(u.hexId,2)];for(const h of inR){const e=enemyAtHex(h,'royalist');if(e.length){u.shotsLeft=(u.shotsLeft||0)+1;combat(u,e[0],true);u.moved=true;if(shotsAvail(u)>0){const e2=enemyAtHex(h,'royalist');if(e2.length){u.shotsLeft++;combat(u,e2[0],true);}}break;}}return;}
+    const nbrs=NBR[u.hexId]||[];const sameE=enemyAtHex(u.hexId,'royalist');const adjE=nbrs.flatMap(n=>enemyAtHex(n,'royalist'));
+    if(sameE.length||adjE.length){combat(u,(sameE[0]||adjE[0]),false);u.attacked=true;u.moved=true;}
+    else{const opts=nbrs.filter(n=>gs.map[n].type!=='cordillera'&&enemyAtHex(n,'royalist').length===0);if(opts.length){const ph=alive('patriot').map(p=>p.hexId);let best=opts[0],bd=999;opts.forEach(n=>{const c1=hcenter(gs.map[n].col,gs.map[n].row);const m=ph.reduce((mn,pid)=>{const c2=hcenter(gs.map[pid].col,gs.map[pid].row);return Math.min(mn,Math.hypot(c1.x-c2.x,c1.y-c2.y));},999);if(m<bd){bd=m;best=n;}});u.hexId=best;u.moved=true;}}
+  });
+  const rpl=gs.pl.royalist;
+  const rCities=gs.map.filter(h=>h.type==='ciudad'&&h.cityOwner==='royalist');
+  if(rpl.gold>=40&&rCities.length){const city=rCities[Math.floor(Math.random()*rCities.length)];const ex=(gs.buildings[city.id]||[]).map(b=>b.type);const opts=Object.keys(CITY_BLDS).filter(k=>!ex.includes(k)&&CITY_BLDS[k].cost<=rpl.gold);if(opts.length){const pick=opts[0];rpl.gold-=CITY_BLDS[pick].cost;if(!gs.buildings[city.id])gs.buildings[city.id]=[];gs.buildings[city.id].push({type:pick,player:'royalist'});log(`👑 ${CITY_BLDS[pick].icon} ${CITY_BLDS[pick].name} en ${city.name}.`);}}
+  if(rpl.gold>=20){const cc=gs.map.filter(h=>h.type==='ciudad'&&h.cityOwner==='royalist'&&(gs.buildings[h.id]||[]).some(b=>b.type==='cuartel'));const pp=gs.map.filter(h=>h.type==='paso'&&h.cityOwner==='royalist');const sp=[...cc,...pp];if(sp.length){const affd=['infanteria','caballeria'].filter(t=>UT[t].cost<=rpl.gold);if(affd.length){const pick=affd[Math.floor(Math.random()*affd.length)];const s=sp[Math.floor(Math.random()*sp.length)];rpl.gold-=UT[pick].cost;spawn('royalist',pick,s.id);log(`👑 ${UT[pick].icon} ${gs.units[gs.units.length-1].divName}.`);}}}
+  alive('royalist').forEach(u=>{u.moved=false;u.attacked=false;u.shotsLeft=0;});
+  gs.cur='patriot';gs.turn++;collectGold();refreshStats();checkVictory();
+  if(!gameOver){log(`── Turno ${gs.turn}: 🇦🇷 Patriotas ──`);renderAll();}
+}
+function checkVictory(){
+  if(gameOver)return;refreshStats();
+  if(alive('patriot').length===0){gameOver=true;showModal('👑 Victoria Realista','Las tropas patriotas han sido exterminadas. Chile permanece bajo la Corona española.');return;}
+  if((gs.pl.patriot.cities||0)>=TOTAL_CITIES){gameOver=true;showModal('🎖 ¡Victoria Patriota!','¡Todas las ciudades liberadas! ¡Viva la Patria!');return;}
+  if(alive('royalist').length===0){gameOver=true;showModal('🎖 ¡Victoria Total!','¡Todas las fuerzas realistas eliminadas! Chile es libre.');return;}
+}
+function showModal(t,b){document.getElementById('modal-title').textContent=t;document.getElementById('modal-body').textContent=b;document.getElementById('modal-ov').classList.add('show');}
+function restartGame(){gameOver=false;document.getElementById('modal-ov').classList.remove('show');initGame();}
+function log(msg){document.getElementById('log-bar').textContent=msg;}
+
+// ─── START MENU + TUTORIAL ────────────────────────────────────────────────────
+const TUTORIAL_STEPS=[
+  {
+    h:'Bienvenido, General',
+    p:'Cada bando se turna para mover tropas, atacar y construir. El mapa está dividido en provincias: cada ciudad controla los hexágonos a su alrededor.',
+    target:null
+  },
+  {
+    h:'El HUD superior',
+    p:'Acá ves el oro, las tropas vivas y las ciudades controladas de cada bando, además del turno actual y quién está jugando.',
+    target:'#top-bar'
+  },
+  {
+    h:'Seleccionar tropas',
+    p:'Hacé clic en cualquier división en esta tira para seleccionarla. Si hay varias unidades en el mismo hexágono, podés hacer clic repetido sobre el tile en el mapa para ciclar entre ellas.',
+    target:'#unit-strip'
+  },
+  {
+    h:'Panel de acciones',
+    p:'Al seleccionar una unidad propia aparece este panel flotante con las opciones de Mover, Atacar o activar Multi-ataque. Se posiciona automáticamente del lado que no tape tu camino.',
+    target:'#ctx-panel'
+  },
+  {
+    h:'Construir y reclutar',
+    p:'Seleccioná una ciudad propia con Cuartel, o un Paso Andino, para reclutar nuevas tropas. Las ciudades y tiles de campo permiten construir edificios que dan oro o defensa extra.',
+    target:'#ctx-panel'
+  },
+  {
+    h:'Cámara: pan y zoom',
+    p:'Arrastrá el mapa con el clic izquierdo para moverte, usá la rueda del mouse para hacer zoom, o los botones de la derecha. El botón ⌂ centra la cámara de nuevo.',
+    target:'#zoom-ctrl'
+  },
+  {
+    h:'Terminar turno',
+    p:'Cuando termines de mover y atacar, presioná Terminar turno. Los Patriotas reciben milicianos gratis por sus Pasos, y los Realistas cobran su bono de la Corona, cada vez que comienza el turno patriota.',
+    target:'#unit-strip'
+  }
+];
+let tutStep=0;
+
+function startCampaign(){
+  document.getElementById('start-menu').style.display='none';
+  initGame();
+  const showTut=document.getElementById('tut-checkbox').checked;
+  if(showTut){
+    tutStep=0;
+    openTutorial();
+  }
+}
+
+function openTutorial(){
+  document.getElementById('tut-overlay').classList.add('show');
+  renderTutStep();
+}
+function renderTutStep(){
+  const step=TUTORIAL_STEPS[tutStep];
+  document.getElementById('tut-step-lbl').textContent=`PASO ${tutStep+1} DE ${TUTORIAL_STEPS.length}`;
+  document.getElementById('tut-h').textContent=step.h;
+  document.getElementById('tut-p').textContent=step.p;
+  document.getElementById('tut-next').textContent=tutStep===TUTORIAL_STEPS.length-1?'Empezar a jugar':'Siguiente';
+
+  // Dots
+  const dots=document.getElementById('tut-dots');dots.innerHTML='';
+  TUTORIAL_STEPS.forEach((_,i)=>{
+    const d=document.createElement('div');d.className='tut-dot'+(i===tutStep?' active':'');
+    dots.appendChild(d);
+  });
+
+  // Highlight + position card
+  const hl=document.getElementById('tut-highlight');
+  const card=document.getElementById('tut-card');
+  if(step.target){
+    const el=document.querySelector(step.target);
+    if(el){
+      const r=el.getBoundingClientRect();
+      hl.style.display='block';
+      hl.style.left=(r.left-6)+'px';hl.style.top=(r.top-6)+'px';
+      hl.style.width=(r.width+12)+'px';hl.style.height=(r.height+12)+'px';
+      // Position card near the highlighted element, clamped to viewport
+      let cardTop=r.bottom+16;
+      if(cardTop+220>window.innerHeight)cardTop=Math.max(16,r.top-236);
+      let cardLeft=Math.min(Math.max(16,r.left),window.innerWidth-356);
+      card.style.top=cardTop+'px';card.style.left=cardLeft+'px';
+    } else {
+      hl.style.display='none';
+      centerCard();
+    }
+  } else {
+    hl.style.display='none';
+    centerCard();
+  }
+}
+function centerCard(){
+  const card=document.getElementById('tut-card');
+  card.style.left='50%';card.style.top='50%';
+  card.style.transform='translate(-50%,-50%)';
+  // Reset transform on next non-centered step
+  setTimeout(()=>{ if(document.getElementById('tut-overlay').classList.contains('show')) card.style.transform='none'; },0);
+}
+function nextTutStep(){
+  document.getElementById('tut-card').style.transform='none';
+  if(tutStep>=TUTORIAL_STEPS.length-1){endTutorial();return;}
+  tutStep++;renderTutStep();
+}
+function endTutorial(){
+  document.getElementById('tut-overlay').classList.remove('show');
+}
+
+let resT;window.addEventListener('resize',()=>{clearTimeout(resT);resT=setTimeout(renderAll,80);
+  if(document.getElementById('tut-overlay').classList.contains('show'))renderTutStep();
+});
+// initGame() now runs only after the player clicks "Comenzar Campaña"
+</script>
+</body>
+</html>
